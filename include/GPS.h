@@ -2,26 +2,31 @@
 #define GPS_H
 
 #include <Arduino.h>
-#include <TinyGPS.h>
+#include <TinyGPS++.h>
 #include <elapsedMillis.h>
 
 // GPS things
 #define GPS_SERIAL  Serial8
-#define GPS_BAUD    9600
+#define GPS_BAUD    115200
 #define GPS_DELAY   123  // (in miliseconds) should be to the order of ~200
 
 namespace gps {
 
 struct Measurement {
-    unsigned long age; // ms since string parsed(?)
-    unsigned long daq_ms; // syncs gps_time to daq time using the GPS_DELAY
-    float speed = 0.0; // speed mph(?)
+    long age = -999;   // time since string parsed ms
+    double lat = -999, lon = -999;    // lat and lon decimal degrees
+    double speed = -999;     // speed over ground mps
+    double course = -999;    // course over ground degrees
 };
 
-void gpsInit(elapsedMillis*);
+struct Update_Flags {
+    bool age = false, lat = false, lon = false, speed = false, course = false;
+};
+
+void gpsInit();
 bool update();
-// bool update(IMU accel);  // TODO: Acceleration data only rated for < 4g
 Measurement& getData();
+Update_Flags& getUpdates();
 
 }  // namespace gps
 

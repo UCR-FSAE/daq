@@ -61,13 +61,3 @@ gps::Measurement& gps::getData(){
 gps::Update_Flags& gps::getUpdates(){
   return new_data;
 }
-
-// helper, converts hhmmsscs (utc) time into miliseconds elapsed since midnight
-uint32_t utcToMs(uint32_t utc_time) {
-  uint8_t hh = utc_time / 1000000;
-  uint8_t mm = (utc_time / 10000) % 100;
-  uint8_t ss = (utc_time / 100) % 100;
-  uint8_t cs = utc_time % 100;
-
-  return ((hh * 60UL + mm) * 60UL + ss) * 1000UL + cs * 10UL;
-}

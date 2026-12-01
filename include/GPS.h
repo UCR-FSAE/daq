@@ -30,7 +30,4 @@ Update_Flags& getUpdates();
 
 }  // namespace gps
 
-// helper
-uint32_t utcToMs(uint32_t);
-
 #endif // GPS_H

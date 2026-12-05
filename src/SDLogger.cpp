@@ -164,7 +164,8 @@ bool begin(const HeaderInfo& hdr) {
     // Only ONE 64 MiB part is preallocated here (was 1 GiB): the spare is armed later from
     // service() when the buffer is nearly empty. This is what cuts the ~6 s startup.
     cur = 0; spareReady = false;
-    if (nextPart > MAX_PART || !openPart(cur, nextPart)) { writeErrors++; full = true; return false; }
+    if (nextPart > MAX_PART) { writeErrors++; full = true; return false; }
+    if (!openPart(cur, nextPart)) { writeErrors++; return false; }
     curPart = nextPart++;
     rb.begin(&files[cur]);
     fileBytes = 0; fileStartMs = millis();

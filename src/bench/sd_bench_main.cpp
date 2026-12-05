@@ -13,6 +13,7 @@ elapsedMillis current_time_ms;
 
 void setup() {
     Serial.begin(115200);
+    while (!Serial && millis() < 3000) {}   // wait up to 3 s for the serial monitor so startup lines aren't lost
     benchBegin();
     if (!sdLoggerBegin()) Serial.println("SD init failed (will retry every 1 s)");
     Serial.printf("SD startup %lu ms\n", (unsigned long)SDLogger::stats().startupMs);

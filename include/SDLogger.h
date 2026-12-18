@@ -40,6 +40,11 @@
 #ifndef SDLOG_LOW_FREE_BYTES
 #define SDLOG_LOW_FREE_BYTES (3ULL * SDLOG_FILE_BYTES)  // "low" threshold for SDLOG_DELETE_OLDEST
 #endif
+#ifndef SDLOG_STALL_MS
+// Card stuck busy this long with >= 1 sector waiting = card is gone/dead -> fail().
+// Real cards can legitimately stay busy up to ~750 ms, so keep this well above that.
+#define SDLOG_STALL_MS 1500
+#endif
 
 namespace SDLogger {
 
@@ -73,12 +78,15 @@ struct Stats {
     uint16_t part;
     uint32_t fileBytes;       // bytes written into the current part
     uint32_t startupMs;       // how long begin() took
+    uint32_t stalls;          // times the card stayed busy > SDLOG_STALL_MS and was dropped (card pulled/dead)
+    uint32_t sectorsWritten;  // 512 B sectors accepted by the card since boot (progress counter for SD_WRITE_FAIL)
     bool     ok;              // logging right now
     bool     full;            // no room for a new part (and deleting is off)
 };
 
 // Opens LOGbbbbb_000.BIN with a fresh boot number. Never overwrites.
 // Safe to call again after a failure (keeps the boot number, opens the next part).
+// Retries are cheap with no card: a ~6 us card-detect check skips the ~1 s sd.begin().
 bool begin(const HeaderInfo& hdr);
 bool writeRecord(uint8_t id, uint32_t tsMs, const void* payload, uint8_t len);
 

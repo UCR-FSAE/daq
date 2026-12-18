@@ -1,6 +1,7 @@
 #include "SDLogger.h"
 #include <string.h>
 #include <stdlib.h>
+#include <new>             // placement new (forgetting file handles without touching a dead card)
 
 #ifndef GIT_HASH
 #define GIT_HASH "unknown"     // set by tools/pio_git_hash.py at build time
@@ -37,7 +38,13 @@ static uint32_t lastArmTryMs = 0;
 static elapsedMillis sinceSync;
 
 static uint32_t droppedRecs = 0, droppedBytes = 0, overruns = 0, writeErrors = 0;
-static uint32_t maxUsed = 0, maxServiceUs = 0, startupMs = 0;
+static uint32_t maxUsed = 0, maxServiceUs = 0, startupMs = 0, stalls = 0;
+static uint32_t sectorsWritten = 0;   // sectors writeOut() accepted since boot (DaqLog uses it as "logging made progress")
+
+static uint32_t lastProgressMs = 0;   // last service() pass where the card wasn't busy (sector written / synced / nothing to do)
+static bool     firstBegin = true;    // the boot-time begin() always tries sd.begin() (see cardDetected())
+static bool     dat3Unreliable = false; // a card answered while DAT3 read low: this card has no DAT3 pull-up, stop trusting it
+static bool     abandonedCard = false; // the last session was dropped without card I/O (affects the next sd.begin(), see begin())
 
 constexpr uint32_t ARM_RETRY_MS   = 5000;   // retry preallocating the spare part this often if it failed
 constexpr size_t   IDLE_BUF_BYTES = 4096;   // only do slow FS work when the RingBuf is nearly empty
@@ -141,9 +148,44 @@ static void writeHeader() {
     for (uint8_t i = 0; i < h.nFaults; i++) { char nm[16] = {0}; strncpy(nm, h.faults[i], 15); put(nm, 16); }
 }
 
-static void fail() {
+// Fast card-detect for the Teensy 4.1 built-in slot, same trick as the Teensy SD library's
+// SD.mediaPresent(): switch DAT3 (pin 46) to a GPIO with a pulldown. A card's internal DAT3
+// pull-up (~50k, on from power-up; SdFat never turns it off with ACMD42) beats the ~100k
+// pulldown, so the pin reads HIGH only when a card is inserted. Takes ~6 us instead of the
+// ~1 s sd.begin() spends timing out with no card.
+// The pin's mux + pad settings are saved and put back afterwards, so this is also safe
+// between transfers of an open session (fail() calls it, then may still close() via SDIO).
+// sd.begin() re-muxes all six SDIO pins anyway (initSDHC -> enableGPIO).
+static bool cardDetected() {
+#if defined(ARDUINO_TEENSY41)
+    constexpr uint8_t SD_DAT3_PIN = 46;                  // GPIO_SD_B0_05 = SDIO DAT3
+    const uint32_t mux = CORE_PIN46_CONFIG, pad = CORE_PIN46_PADCONFIG;
+    pinMode(SD_DAT3_PIN, INPUT_PULLDOWN);
+    delayMicroseconds(5);
+    const bool present = digitalReadFast(SD_DAT3_PIN);
+    CORE_PIN46_PADCONFIG = pad; CORE_PIN46_CONFIG = mux; // back to whatever it was (SDIO DAT3 if a session is open)
+    return present;
+#else
+    return true;   // no known detect pin: always try sd.begin()
+#endif
+}
+
+// cardGone = the card stopped answering (stall) or isn't in the slot any more. Then
+// close()/remove() would each spin ~1 s per SDIO command (SdFat BUSY_TIMEOUT_MICROS) and
+// freeze the loop, so the file handles are just forgotten without touching the card. That's
+// the same as a power cut: the part keeps everything up to its last 1 s sync (decoder stops
+// at "unused preallocated space"), and an armed spare part has no header yet, so the decoder
+// skips it ("bad magic"). close()/remove() only run when the card is still in the slot.
+static void fail(bool cardGone = false) {
     writeErrors++;
     running = false; cardOk = false; rotatePending = syncPending = false;
+    if (!cardGone && !cardDetected()) cardGone = true;   // write error because the card was pulled
+    if (cardGone) {
+        for (uint8_t i = 0; i < FILE_POOL; i++) new (&files[i]) FsFile();   // no close(): no card I/O
+        spareReady = false;
+        abandonedCard = true;
+        return;
+    }
     files[cur].close();
     if (spareReady) { files[cur ^ 1].remove(); spareReady = false; }
 }
@@ -152,7 +194,20 @@ bool begin(const HeaderInfo& hdr) {
     if (running) return true;
     const uint32_t t0 = millis();
     hdrInfo = hdr;
-    if (!sd.begin(SdioConfig(FIFO_SDIO))) { cardOk = false; return false; }
+    // Skip the blocking sd.begin() when no card is detected. The boot-time call always tries,
+    // so a card without a DAT3 pull-up still logs (and turns the check off, below).
+    const bool detected = cardDetected();
+    if (!detected && !firstBegin && !dat3Unreliable) { cardOk = false; return false; }
+    firstBegin = false;
+    bool sdOk = sd.begin(SdioConfig(FIFO_SDIO));
+    // After a stall SdFat still thinks the dead transfer is in progress, so the first
+    // sector read in sd.begin() waits ~1 s for it, gives up (clearing that flag) and fails.
+    // One immediate retry then works, so a reinserted card recovers on the first attempt.
+    // Only once per dropped session, so a card that's detected but broken doesn't cost 2 s per retry.
+    if (!sdOk && abandonedCard) sdOk = sd.begin(SdioConfig(FIFO_SDIO));
+    abandonedCard = false;
+    if (!sdOk) { cardOk = false; return false; }
+    if (!detected) dat3Unreliable = true;
     cardOk = true;
     if (!bootChosen) {
         uint32_t maxBoot = 0; bool any = false;
@@ -171,6 +226,7 @@ bool begin(const HeaderInfo& hdr) {
     fileBytes = 0; fileStartMs = millis();
     writeHeader();
     running = true; full = false; rotatePending = syncPending = false; sinceSync = 0;
+    lastProgressMs = millis();
     startupMs = millis() - t0;
     return true;
 }
@@ -246,17 +302,31 @@ void service() {
     if ((SDLOG_FILE_MAX_MS) != 0 && !rotatePending && millis() - fileStartMs >= SDLOG_FILE_MAX_MS) rotatePending = true;
     if (!syncPending && sinceSync >= SYNC_PERIOD_MS) { padToSector(); syncPending = true; }
 
-    if (files[cur].isBusy()) return;
+    if (files[cur].isBusy()) {
+        // Stall check: a pulled card stays "busy" forever, so without this writeOut() never
+        // runs, fail() is never called and the logger looks ok while the buffer fills up.
+        if (rb.bytesUsed() >= SECTOR && millis() - lastProgressMs > SDLOG_STALL_MS) {
+            stalls++;
+            fail(true);
+        }
+        return;
+    }
     const bool idle = rb.bytesUsed() < IDLE_BUF_BYTES;
     if (rb.bytesUsed() >= SECTOR) {
         // TeensySdioLogger pattern: one 512 B sector, only when the card is idle.
         const uint32_t t0 = micros();
-        if (rb.writeOut(SECTOR) != SECTOR) { fail(); return; }
+        if (rb.writeOut(SECTOR) != SECTOR) { fail(); return; }   // fail() checks whether the card was pulled
+        sectorsWritten++;
         const uint32_t dt = micros() - t0;
         if (dt > maxServiceUs) maxServiceUs = dt;
     } else if (syncPending) {
         const uint32_t t0 = micros();
-        if (!files[cur].sync()) writeErrors++;
+        if (!files[cur].sync()) {
+            // Card pulled: drop the session now (no card I/O) instead of keeping sd=ok and
+            // paying another ~1 s SdFat timeout on the next writeOut() before failing.
+            if (!cardDetected()) { fail(true); return; }
+            writeErrors++;
+        }
         syncPending = false; sinceSync = 0;
         const uint32_t dt = micros() - t0;
         if (dt > maxServiceUs) maxServiceUs = dt;
@@ -267,6 +337,9 @@ void service() {
     } else if (!freeKnown && idle) {
         computeFree();
     }
+    // Card wasn't busy this pass. Taken AFTER the work above so a slow step
+    // (preallocating a spare, free-space count) never looks like a stall.
+    if (running) lastProgressMs = millis();
 }
 
 void stop() {
@@ -283,7 +356,7 @@ Stats stats() {
     s.maxServiceUs = maxServiceUs;
     s.freeMB = freeKnown ? (uint32_t)(freeEst >> 20) : 0xFFFFFFFFUL;
     s.bootNo = bootNo; s.part = curPart; s.fileBytes = fileBytes; s.startupMs = startupMs;
-    s.lastPreallocMs = lastPreallocMs;
+    s.lastPreallocMs = lastPreallocMs; s.stalls = stalls; s.sectorsWritten = sectorsWritten;
     s.ok = running; s.full = full;
     return s;
 }

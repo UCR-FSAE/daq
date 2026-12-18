@@ -65,9 +65,21 @@ static void pitAlert(Fault f, bool active) {
 static const char* faultNames[FAULT_COUNT];
 static SDLogger::HeaderInfo hdr;
 
-// Fault recovery for the SD card: retry once a second (Brian's RECOVER_PERIOD_MS),
-// like CAN-Insight's 1 s SD retry. Each retry that succeeds opens the next part.
-static void sdRecover() { SDLogger::begin(hdr); }
+// Fault recovery for the SD card. The fault tracker calls this every RECOVER_PERIOD_MS (1 s)
+// for each active SD fault, but a retry with a card that isn't answering can block ~1 s
+// (sd.begin() timing out), so SD retries are throttled here to once every SD_RETRY_PERIOD_MS.
+// With no card at all SDLogger's card-detect check skips sd.begin() (microseconds), so this
+// throttle is the backstop: worst case 1 s blocked per 5 s. Each retry that succeeds opens
+// the next part.
+static constexpr uint32_t SD_RETRY_PERIOD_MS = 5000;
+static void sdRecover() {
+    static uint32_t lastTryMs = 0;
+    static bool tried = false;
+    const uint32_t now = current_time_ms;
+    if (tried && now - lastTryMs < SD_RETRY_PERIOD_MS) return;   // also stops 3 SD faults = 3 retries per pass
+    tried = true; lastTryMs = now;
+    SDLogger::begin(hdr);
+}
 
 static void registerSensors() {
     //                 name         timestamp                          timeout  probe      poll
@@ -95,14 +107,23 @@ bool sdLoggerBegin() {
 // SD state -> Brian's SD faults. Called from loop() only (setFault rule).
 static void updateSdFaults() {
     static uint32_t lastErrors = 0;
+    static uint32_t sectorsAtError = 0;   // SDLogger sector count when the last error was seen
     const SDLogger::Stats s = SDLogger::stats();
     const bool newErrors = s.writeErrors > lastErrors;
     lastErrors = s.writeErrors;
+    if (newErrors) sectorsAtError = s.sectorsWritten;
     if (s.ok) {
         clearFault(FAULT_SD_INIT_FAIL); clearFault(FAULT_SD_OPEN_FAIL);
-        if (newErrors) setFault(FAULT_SD_WRITE_FAIL); else clearFault(FAULT_SD_WRITE_FAIL);
+        // SD_WRITE_FAIL clears only after real progress since the last error, never just because
+        // a second went by without a new error (a pulled card can look "ok" until the stall check
+        // fires). >= 2 sectors, not 1: SdFat accepts a sector into the FIFO before the card has
+        // it, and only the next sector's write confirms the previous one actually completed.
+        if (newErrors) setFault(FAULT_SD_WRITE_FAIL);
+        else if (s.sectorsWritten - sectorsAtError >= 2) clearFault(FAULT_SD_WRITE_FAIL);
     } else if (newErrors || hasFault(FAULT_SD_WRITE_FAIL)) {
-        setFault(FAULT_SD_WRITE_FAIL);               // died mid-run; sdRecover() retries every 1 s
+        // Died mid-run (write error or stall). Stays ON while !s.ok, i.e. until sdRecover()
+        // (every SD_RETRY_PERIOD_MS) reopens a new part; only the s.ok branch above clears it.
+        setFault(FAULT_SD_WRITE_FAIL);
     } else if (!SDLogger::cardPresent()) {
         setFault(FAULT_SD_INIT_FAIL);                // no card / card not answering
     } else {
@@ -127,11 +148,11 @@ static void writeStatus(uint32_t now) {
 #if DAQLOG_SERIAL_STATUS
     // e.g. STATUS t=12000 sd=ok boot=3 part=0 free=3712MB buf=1024/65536 drop=0 err=0 faults=0x00000008 | car_speed=OK imu=STALE gps=ABSENT ...
     if (Serial) {
-        Serial.printf("STATUS t=%lu sd=%s boot=%lu part=%u free=%ldMB buf=%lu/%lu max=%lu drop=%lu err=%lu svc=%luus prealloc=%lums faults=0x%08lX |",
+        Serial.printf("STATUS t=%lu sd=%s boot=%lu part=%u free=%ldMB buf=%lu/%lu max=%lu drop=%lu err=%lu stall=%lu svc=%luus prealloc=%lums faults=0x%08lX |",
                       (unsigned long)now, s.ok ? "ok" : (s.full ? "FULL" : "DOWN"), (unsigned long)s.bootNo, s.part,
                       s.freeMB == 0xFFFFFFFFUL ? -1L : (long)s.freeMB, (unsigned long)s.bufUsed,
                       (unsigned long)SDLogger::RING_BUF_SIZE, (unsigned long)s.maxBufUsed, (unsigned long)s.droppedBytes,
-                      (unsigned long)s.writeErrors, (unsigned long)s.maxServiceUs, (unsigned long)s.lastPreallocMs, (unsigned long)d.faults);
+                      (unsigned long)s.writeErrors, (unsigned long)s.stalls, (unsigned long)s.maxServiceUs, (unsigned long)s.lastPreallocMs, (unsigned long)d.faults);
         for (uint8_t i = 0; i < SensorHealth::count(); i++) {
             const bool p = d.presentMask & (1u << i), a = d.aliveMask & (1u << i);
             Serial.printf(" %s=%s", SensorHealth::names()[i], a ? "OK" : (p ? "STALE" : "ABSENT"));

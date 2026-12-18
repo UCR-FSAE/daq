@@ -17,7 +17,8 @@ constexpr uint32_t baud_rate = 500000;
 // Sentinel for unassigned CAN frames
 constexpr uint32_t UNASSIGNED = 0xFFFFFFFFFu;
 
-}
+// Converts a message's nominal transmit period into a staleness timeout
+constexpr uint16_t timeout_for_period(uint16_t period_ms) { return static_cast<uint16_t>(period_ms * 3u); }
 
 // -------------------
 // Inverter - RX Only
@@ -137,3 +138,25 @@ constexpr uint32_t all_rx_ids[] = {
     vcu::status,
     dash::speed,  // included so we never TX on an ID we also decode
 };
+
+//  Check if any two "assigned" IDs are equal except UNASSIGNED
+constexpr bool has_duplicate_ids(const uint32_t* ids, size_t n) {
+    for (size_t i = 0; i < n; ++i) {
+        if (ids[i] == UNASSIGNED) continue;
+        for (size_t j = i + 1; j < n; ++j) {
+            if (ids[i] == ids[j]) return true;
+        }
+    }
+    return false;
+}
+
+static_assert(!has_duplicate_ids(all_rx_ids, sizeof(all_rx_ids) / sizeof(all_rx_ids[0])),
+              "Two CAN msgs share the same ID in can_ids.h");
+
+static_assert(dash::speed == UNASSIGNED || dash::speed < inv::base || dash::speed > inv::range_end,
+              "Dash TX ID must not sit inside the inverter's reserved ID block");
+
+static_assert(dash::speed == UNASSIGNED || dash::speed <= 0x7FF,
+              "Dash TX ID must be a standard 11-bit identifier");
+
+}

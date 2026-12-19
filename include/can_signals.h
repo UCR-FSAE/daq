@@ -2,7 +2,8 @@
 /**
  * can_signals.h — What the rest of DAQ reads
  * =======================================================
- * Freshness is tracked per msg; faults stay as bitmasks
+ * Freshness is tracked per msg
+ * Faults stay as bitmasks
  * =======================================================
  */
 

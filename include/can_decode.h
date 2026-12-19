@@ -71,7 +71,7 @@ constexpr float timer_s    = 0.003f;
 }
 
 namespace bms_scale {
-constexpr float temp_c     = 0.1f;     // TODO: confirm 0x60D signedness with BMS team
+constexpr float temp_c     = 0.1f;
 }
 
 // ---------------

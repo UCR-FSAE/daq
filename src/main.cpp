@@ -27,6 +27,7 @@ struct RangeCheck {
 };
 
 inline float s16(const CanFrame& f, uint8_t i, float scale) { return static_cast<float>(le_i16(f.data, i)) * scale; }
+inline float u16(const CanFrame& f, uint8_t i, float scale) { return static_cast<float>(le_u16(f.data, i)) * scale; }
 
 template <typename T>
 DispatchResult accept(Msg<T>& slot, const CanFrame& f, uint32_t now_ms) {
@@ -194,13 +195,13 @@ DecodeStatus decode(const CanFrame& f, InvTorque& out) {
 // --------------
 // BMS Decoders
 // --------------
-// 0x60D Cell Temps
+// 0x60D Cell Temps (unsigned, degC = raw * 0.1 per team CAN doc)
 DecodeStatus decode(const CanFrame& f, BmsCellTemps& out) {
     if (f.len != can_ids::bms::dlc_cell_temps) return DecodeStatus::BadLength;
     RangeCheck rc;
-    out.max_c = rc(s16(f, 0, bms_scale::temp_c), limits::cell_temp_min_c, limits::cell_temp_max_c);
-    out.min_c = rc(s16(f, 2, bms_scale::temp_c), limits::cell_temp_min_c, limits::cell_temp_max_c);
-    out.avg_c = rc(s16(f, 4, bms_scale::temp_c), limits::cell_temp_min_c, limits::cell_temp_max_c);
+    out.max_c = rc(u16(f, 0, bms_scale::temp_c), limits::cell_temp_min_c, limits::cell_temp_max_c);
+    out.min_c = rc(u16(f, 2, bms_scale::temp_c), limits::cell_temp_min_c, limits::cell_temp_max_c);
+    out.avg_c = rc(u16(f, 4, bms_scale::temp_c), limits::cell_temp_min_c, limits::cell_temp_max_c);
     if (!(out.min_c <= out.avg_c && out.avg_c <= out.max_c)) rc.flag();
     return rc.status();
 }

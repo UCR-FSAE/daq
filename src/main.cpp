@@ -88,25 +88,6 @@ void loop() {
     }
   }
 
-  // ---- DEBUG wheel speed - delete after testing (prints every 500 ms) ----
-  {
-    static uint32_t last_wheel_debug_ms = 0;
-    if (current_time_ms - last_wheel_debug_ms >= 500) {
-      last_wheel_debug_ms = current_time_ms;
-      const WheelSpeed::Measurement& w = WheelSpeed::getData();
-      Serial.printf("WHEEL hz FL=%.1f FR=%.1f RL=%.1f RR=%.1f | rpm FL=%.0f FR=%.0f RL=%.0f RR=%.0f"
-                    " | m/s FL=%.2f FR=%.2f RL=%.2f RR=%.2f | car %.2f m/s %.1f km/h\n",
-                    w.frequencyHz[WheelSpeed::FL], w.frequencyHz[WheelSpeed::FR],
-                    w.frequencyHz[WheelSpeed::RL], w.frequencyHz[WheelSpeed::RR],
-                    w.rpm[WheelSpeed::FL], w.rpm[WheelSpeed::FR],
-                    w.rpm[WheelSpeed::RL], w.rpm[WheelSpeed::RR],
-                    wheel_speed_mps[WheelSpeed::FL], wheel_speed_mps[WheelSpeed::FR],
-                    wheel_speed_mps[WheelSpeed::RL], wheel_speed_mps[WheelSpeed::RR],
-                    carSpeedSample.data.speedMps, carSpeedSample.data.speedMps * 3.6f);
-    }
-  }
-  // ---- end DEBUG wheel speed ----
-
   // collect can data (CAN lol, im not writing allat)
   
   // collect gps data (speed, time)
@@ -114,23 +95,6 @@ void loop() {
   if (gps::update() && gps::getUpdates().lat) {
     last_gps_ms = current_time_ms;
   }
-
-  // ---- DEBUG - delete after testing (1 Hz GPS diagnostics) ----
-  {
-    extern TinyGPSPlus NEO_M8N;  // defined in GPS.cpp
-    static uint32_t last_gps_debug_ms = 0;
-    if (current_time_ms - last_gps_debug_ms >= 1000) {
-      last_gps_debug_ms = current_time_ms;
-      Serial8.print("$TEST\r\n");  // LOOPBACK TEST - delete after (jumper pin 35 -> 34, chars should rise ~7/s)
-      Serial.printf("GPSDBG chars=%lu ok=%lu bad=%lu sats=%lu fix=%s\n",
-                    (unsigned long)NEO_M8N.charsProcessed(),
-                    (unsigned long)NEO_M8N.passedChecksum(),
-                    (unsigned long)NEO_M8N.failedChecksum(),
-                    (unsigned long)NEO_M8N.satellites.value(),
-                    NEO_M8N.location.isValid() ? "yes" : "no");
-    }
-  }
-  // ---- end DEBUG ----
 
   // collect IMU data (longitudinal, lateral, & vertical accel as well as roll pitch & yaw rate)
 

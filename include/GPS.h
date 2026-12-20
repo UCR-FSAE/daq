@@ -7,6 +7,8 @@
 
 // GPS things
 #define GPS_SERIAL  Serial8
+// NEO-M8N ships at 9600 baud. This module was configured to 115200 and the setting saved,
+// so a fresh/replacement module must be set to 115200 (and saved) before it works here.
 #define GPS_BAUD    115200
 #define GPS_DELAY   123  // (in miliseconds) should be to the order of ~200
 

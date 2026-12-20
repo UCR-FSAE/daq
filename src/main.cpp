@@ -26,8 +26,10 @@ void setup() {
   // constexpr uint8_t TEENSY_TX_PIN =     22;
 
   // i2c pins
-  // constexpr uint8_t SCL_IMU_PIN =       24;
-  // constexpr uint8_t SDA_IMU_PIN =       25;
+  // IMU on 24/25 is the 26E board only (IMU_PROBE_WIRE2=1 in DaqLog.cpp).
+  // On the 27E, 24/25/26 = SHOCK_1/SHOCK_2/STEERING (TeensyAdc.h).
+  // constexpr uint8_t SCL_IMU_PIN =       24;  // 26E only
+  // constexpr uint8_t SDA_IMU_PIN =       25;  // 26E only
   // constexpr uint8_t INT_INU_PIN =       5;
   // constexpr uint8_t SCL_THERM_PIN =     19;
   // constexpr uint8_t SDA_THERM_PIN =     18;

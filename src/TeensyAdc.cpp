@@ -28,7 +28,8 @@ static bool due(uint32_t now_ms, uint32_t& last, uint32_t period) {
 void begin() {
     analogReadResolution(ADC_BITS);
     analogReadAveraging(ADC_AVERAGING);
-    // Pulldown (~100k) so an unplugged input reads ~0 V and isOpen() catches it.
+    // Pulldown (~100k) so an unplugged input reads near 0: ~15 counts on the bench (ADC
+    // offset/leakage), which isOpen() catches with OPEN_RAW_MAX = 40.
     // analogRead() keeps it: the Teensy 4 core only clears the pad's keeper bit when the
     // keeper is on WITHOUT pull-up/down (PKE set, PUE clear); INPUT_PULLDOWN sets both.
     // Note: it sits in parallel with the divider's bottom resistor, so measure DIVIDER_RATIO

@@ -23,7 +23,7 @@ static bool faultTablePrinted = false;
 // replace them with fake devices.
 // ---------------------------------------------------------------------------
 
-// IMU: ICM-20948 on Wire2 (SDA 25 / SCL 24), WHO_AM_I register 0x00 reads 0xEA,
+// IMU (26E board only, IMU_PROBE_WIRE2=1): ICM-20948 on Wire2 (SDA 25 / SCL 24), WHO_AM_I register 0x00 reads 0xEA,
 // address 0x69 (AD0 high) or 0x68 (same as WILL/IMU). Probe only; once WILL/IMU is
 // merged, imuProbe() should call IMU::begin() and imuPoll() IMU::update() + fill imuSample.
 // IMU_PROBE_WIRE2: 1 = probe the IMU on Wire2 pins 24/25 (26E board).

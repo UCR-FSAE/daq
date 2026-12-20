@@ -58,7 +58,7 @@ constexpr uint16_t period_fast_ms          = 10;
 // --------------
 namespace vcu {
 
-constexpr uint32_t status                  = UNASSIGNED;   // TODO: FSM state + fault flags
+constexpr uint32_t status                  = UNASSIGNED;   // TODO
 constexpr uint8_t  dlc_status              = 3;
 constexpr uint16_t period_ms               = 10;
 }
@@ -68,17 +68,37 @@ constexpr uint16_t period_ms               = 10;
 // -------------------
 namespace rear_daq {
 
-constexpr uint32_t wheels                  = UNASSIGNED;   // TODO: rear-left / rear-right wheel RPM
+constexpr uint32_t wheels                  = UNASSIGNED;   // TODO
 constexpr uint32_t thermal                 = UNASSIGNED;   // TODO: rear brake rotor temps + coolant temps
-constexpr uint32_t cool_shock              = UNASSIGNED;   // TODO: coolant flow + rear shock pot travel
+constexpr uint32_t cool_shock              = UNASSIGNED;   // TODO
 
 constexpr uint8_t dlc_wheels               = 4;
 constexpr uint8_t dlc_thermal              = 8;
 constexpr uint8_t dlc_cool_shock           = 6;
 
-constexpr uint16_t period_wheels_ms        = 10;           // TODO: confirm wheel speed wants >= 100 Hz.
-constexpr uint16_t period_thermal_ms       = 100;          // TODO: confirm temps change slowly.
+constexpr uint16_t period_wheels_ms        = 10;           // TODO: confirm wheel speed wants >= 100 Hz
+constexpr uint16_t period_thermal_ms       = 100;          // TODO: confirm temps change slowly
 constexpr uint16_t period_shock_ms         = 10;
+}
+
+// -----------------------------------------
+// IR Tire Temps - RX Only (PROPOSED layout)
+// -----------------------------------------
+// Front sensors talk on the private bus; the rear DAQ forwards its sensors' raw frames onto the vehicle bus under new IDs
+namespace ir {
+
+constexpr uint32_t private_baud_rate       = 500000;       // TODO: confirm
+
+// Private bus: each sensor's own ID
+constexpr uint32_t front_left              = UNASSIGNED;   // TODO: confirm
+constexpr uint32_t front_right             = UNASSIGNED;   // TODO: confirm
+
+// Vehicle bus: remapped by the rear DAQ
+constexpr uint32_t rear_left               = UNASSIGNED;   // TODO: confirm
+constexpr uint32_t rear_right              = UNASSIGNED;   // TODO: confirm
+
+constexpr uint8_t  dlc                     = 8;            // TODO: confirm
+constexpr uint16_t period_ms               = 20;           // TODO: confirm
 }
 
 // --------------
@@ -87,10 +107,10 @@ constexpr uint16_t period_shock_ms         = 10;
 namespace bms {
 
 constexpr uint32_t cell_temps              = 0x60D;
-constexpr uint32_t pack                    = UNASSIGNED;   // TODO: pack V, pack I, SoC, power
-constexpr uint32_t rms                     = UNASSIGNED;   // TODO: RMS voltage & current
-constexpr uint32_t cell_volts              = UNASSIGNED;   // TODO: max/min/avg cell voltage
-constexpr uint32_t status                  = UNASSIGNED;   // TODO: BMS FSM state & fault flags
+constexpr uint32_t pack                    = UNASSIGNED;   // TODO
+constexpr uint32_t rms                     = UNASSIGNED;   // TODO
+constexpr uint32_t cell_volts              = UNASSIGNED;   // TODO: max/min/avg
+constexpr uint32_t status                  = UNASSIGNED;   // TODO
 
 constexpr uint8_t dlc_cell_temps           = 6;
 constexpr uint8_t dlc_pack                 = 7;
@@ -105,7 +125,7 @@ constexpr uint16_t period_ms               = 100;
 // Dash — TX
 // ----------
 namespace dash {
-constexpr uint32_t speed                    = UNASSIGNED;   // TODO: vehicle speed frame; TX disabled till set
+constexpr uint32_t speed                    = UNASSIGNED;   // TODO: vehicle speed frame
 constexpr uint8_t  dlc_speed                = 4;
 constexpr uint16_t period_ms                = 50;
 }
@@ -129,8 +149,10 @@ constexpr uint32_t all_rx_ids[] = {
     rear_daq::wheels,
     rear_daq::thermal,
     rear_daq::cool_shock,
+    ir::rear_left,
+    ir::rear_right,
     vcu::status,
-    dash::speed,  // included so we never TX on an ID we also decode
+    dash::speed,
 };
 
 //  Check if any two "assigned" IDs are equal except UNASSIGNED
@@ -146,6 +168,11 @@ constexpr bool has_duplicate_ids(const uint32_t* ids, size_t n) {
 
 static_assert(!has_duplicate_ids(all_rx_ids, sizeof(all_rx_ids) / sizeof(all_rx_ids[0])),
               "Two CAN msgs share the same ID in can_ids.h");
+
+constexpr uint32_t private_rx_ids[] = { ir::front_left, ir::front_right };
+
+static_assert(!has_duplicate_ids(private_rx_ids, sizeof(private_rx_ids) / sizeof(private_rx_ids[0])),
+              "Two private IR bus msgs share the same ID in can_ids.h");
 
 static_assert(dash::speed == UNASSIGNED || dash::speed < inv::base || dash::speed > inv::range_end,
               "Dash TX ID must not sit inside the inverter's reserved ID block");

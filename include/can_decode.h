@@ -74,6 +74,10 @@ namespace bms_scale {
 constexpr float temp_c     = 0.1f;
 }
 
+namespace ir_scale {
+constexpr float temp_c     = 0.1f;       // TODO: confirm
+}
+
 // ---------------
 // Signal Limits
 // ---------------
@@ -93,6 +97,9 @@ constexpr float lv_max_v        =  30.0f;
 constexpr float motor_rpm_abs   =  20000.0f;
 constexpr float current_abs_a   =  1000.0f;
 constexpr float torque_abs_nm   =  500.0f;
+
+constexpr float tire_temp_min_c = 0.0f;   // TODO: sensor range unsure
+constexpr float tire_temp_max_c =  0.0f;  // TODO: sensor range unsure
 }
 
 // ----------
@@ -110,8 +117,12 @@ DecodeStatus decode(const CanFrame& f, InvTorque& out);
 
 DecodeStatus decode(const CanFrame& f, BmsCellTemps& out);
 
+DecodeStatus decode(const CanFrame& f, TireTemps& out);
+
 InvVsmState to_inv_vsm_state(uint8_t raw);
 InvState    to_inv_state(uint8_t raw);
 
 // Routes one frame to its decoder
 DispatchResult dispatch_frame(const CanFrame& f, VehicleState& vs, uint32_t now_ms);
+
+DispatchResult dispatch_ir_frame(const CanFrame& f, VehicleState& vs, uint32_t now_ms);

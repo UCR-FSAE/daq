@@ -183,23 +183,40 @@ struct BmsData {
     Msg<BmsCellTemps> cell_temps{can_ids::timeout_for_period(can_ids::bms::period_ms)};
 };
 
+// ---------------
+// IR Tire Temps
+// ---------------
+struct TireTemps {
+    float inner_c     = NAN;
+    float mid_inner_c = NAN;
+    float mid_outer_c = NAN;
+    float outer_c     = NAN;
+};
+
+struct IrData {
+    Msg<TireTemps> front_left {can_ids::timeout_for_period(can_ids::ir::period_ms)};
+    Msg<TireTemps> front_right{can_ids::timeout_for_period(can_ids::ir::period_ms)};
+    Msg<TireTemps> rear_left  {can_ids::timeout_for_period(can_ids::ir::period_ms)};
+    Msg<TireTemps> rear_right {can_ids::timeout_for_period(can_ids::ir::period_ms)};
+};
+
 // ------------
 // Bus Health
 // ------------
 // Diagnostics for the bus itself; logged next to the data
 struct CanBusHealth {
-    uint32_t rx_total            = 0;  // every frame pulled
-    uint32_t rx_accepted         = 0;  // matched an ID and decoded
-    uint32_t rx_rejected         = 0;  // matched an ID but had the wrong DLC
-    uint32_t rx_unknown_id       = 0;  // standard frame with an ID we don't decode
-    uint32_t rx_ignored          = 0;  // if non 11-bit data frames
-    uint32_t rx_hw_overrun       = 0;  // controller flagged that a mailbox was overwritten
-    uint32_t rx_queue_high_water = 0;  // deepest the software RX queue has been (should stay << 256)
+    uint32_t rx_total            = 0;
+    uint32_t rx_accepted         = 0;
+    uint32_t rx_rejected         = 0;
+    uint32_t rx_unknown_id       = 0;
+    uint32_t rx_ignored          = 0;
+    uint32_t rx_hw_overrun       = 0;
+    uint32_t rx_queue_high_water = 0;
     uint32_t tx_ok               = 0;
-    uint32_t tx_fail             = 0;  // driver refused the frame (TX queue full / bus-off)
-    uint32_t tx_blocked          = 0;  // our own allowlist refused the frame
-    uint8_t  rx_err_counter      = 0;  // controller REC (>=128 error passive)
-    uint8_t  tx_err_counter      = 0;  // controller TEC (>=128 error passive, >255 bus-off)
+    uint32_t tx_fail             = 0;
+    uint32_t tx_blocked          = 0;
+    uint8_t  rx_err_counter      = 0;
+    uint8_t  tx_err_counter      = 0;
     bool     error_passive       = false;
     bool     bus_off             = false;
     uint32_t last_any_rx_ms      = 0;
@@ -218,5 +235,7 @@ struct CanBusHealth {
 struct VehicleState {
     InverterData inverter;
     BmsData      bms;
-    CanBusHealth bus;
+    IrData       ir;
+    CanBusHealth bus;       // vehicle bus
+    CanBusHealth ir_bus;    // private IR bus
 };

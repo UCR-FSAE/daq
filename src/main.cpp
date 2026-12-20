@@ -206,9 +206,33 @@ DecodeStatus decode(const CanFrame& f, BmsCellTemps& out) {
     return rc.status();
 }
 
+// -------------
+// IR Decoders
+// -------------
+DecodeStatus decode(const CanFrame& f, TireTemps& out) {
+    if (f.len != can_ids::ir::dlc) return DecodeStatus::BadLength;
+    RangeCheck rc;
+    out.inner_c     = rc(s16(f, 0, ir_scale::temp_c), limits::tire_temp_min_c, limits::tire_temp_max_c);
+    out.mid_inner_c = rc(s16(f, 2, ir_scale::temp_c), limits::tire_temp_min_c, limits::tire_temp_max_c);
+    out.mid_outer_c = rc(s16(f, 4, ir_scale::temp_c), limits::tire_temp_min_c, limits::tire_temp_max_c);
+    out.outer_c     = rc(s16(f, 6, ir_scale::temp_c), limits::tire_temp_min_c, limits::tire_temp_max_c);
+    return rc.status();
+}
+
 // ---------
 // Routing
 // ---------
+namespace {
+void tally(CanBusHealth& bus, DispatchResult r) {
+    switch (r) {
+        case DispatchResult::Accepted:  ++bus.rx_accepted;   break;
+        case DispatchResult::Rejected:  ++bus.rx_rejected;   break;
+        case DispatchResult::UnknownId: ++bus.rx_unknown_id; break;
+        case DispatchResult::Ignored:   ++bus.rx_ignored;    break;
+    }
+}
+}
+
 DispatchResult dispatch_frame(const CanFrame& f, VehicleState& vs, uint32_t now_ms) {
     namespace ids = can_ids;
 
@@ -231,14 +255,30 @@ DispatchResult dispatch_frame(const CanFrame& f, VehicleState& vs, uint32_t now_
     else if (f.id == ids::inv::torque)       r = accept(vs.inverter.torque,    f, now_ms);
     // BMS
     else if (f.id == ids::bms::cell_temps)   r = accept(vs.bms.cell_temps,     f, now_ms);
+    // Rear IR
+    else if (f.id == ids::ir::rear_left)     r = accept(vs.ir.rear_left,       f, now_ms);
+    else if (f.id == ids::ir::rear_right)    r = accept(vs.ir.rear_right,      f, now_ms);
     else                                     r = DispatchResult::UnknownId;
 
-    switch (r) {
-        case DispatchResult::Accepted:  ++vs.bus.rx_accepted;   break;
-        case DispatchResult::Rejected:  ++vs.bus.rx_rejected;   break;
-        case DispatchResult::UnknownId: ++vs.bus.rx_unknown_id; break;
-        case DispatchResult::Ignored:   ++vs.bus.rx_ignored;    break;
-    }
+    tally(vs.bus, r);
+    return r;
+}
+
+DispatchResult dispatch_ir_frame(const CanFrame& f, VehicleState& vs, uint32_t now_ms) {
+    namespace ids = can_ids;
+
+    ++vs.ir_bus.rx_total;
+    vs.ir_bus.last_any_rx_ms = now_ms;
+    vs.ir_bus.ever_rx        = true;
+
+    DispatchResult r;
+
+    if (f.extended || f.remote)              r = DispatchResult::Ignored;
+    else if (f.id == ids::ir::front_left)    r = accept(vs.ir.front_left,  f, now_ms);
+    else if (f.id == ids::ir::front_right)   r = accept(vs.ir.front_right, f, now_ms);
+    else                                     r = DispatchResult::UnknownId;
+
+    tally(vs.ir_bus, r);
     return r;
 }
 
@@ -254,6 +294,8 @@ namespace {
 
 FlexCAN_T4<CAN1, RX_SIZE_256, TX_SIZE_16> g_can;
 
+FlexCAN_T4<CAN3, RX_SIZE_256, TX_SIZE_16> g_ir_can;
+
 // Driver callbacks have no user-data arg, so the active manager lives here
 CanManager* g_active = nullptr;
 
@@ -261,6 +303,7 @@ CanManager* g_active = nullptr;
 uint32_t g_callback_now_ms = 0;
 
 uint32_t g_hw_overruns = 0;
+uint32_t g_ir_hw_overruns = 0;
 
 CanFrame to_can_frame(const CAN_message_t& msg) {
     CanFrame f;
@@ -275,6 +318,11 @@ CanFrame to_can_frame(const CAN_message_t& msg) {
 void on_receive(const CAN_message_t& msg) {
     if (msg.flags.overrun) ++g_hw_overruns;
     if (g_active != nullptr) g_active->ingest(to_can_frame(msg), g_callback_now_ms);
+}
+
+void on_ir_receive(const CAN_message_t& msg) {
+    if (msg.flags.overrun) ++g_ir_hw_overruns;
+    if (g_active != nullptr) g_active->ingest_ir(to_can_frame(msg), g_callback_now_ms);
 }
 
 }
@@ -295,6 +343,15 @@ bool CanManager::begin(const CanConfig& cfg) {
     g_can.events();
     g_can.enableFIFOInterrupt();
 
+    // Always TX mode: the sensors only talk, so the DAQ must be the node that ACKs
+    g_ir_can.begin();
+    g_ir_can.setBaudRate(can_ids::ir::private_baud_rate, TX);
+    g_ir_can.enableFIFO();
+    g_ir_can.setFIFOFilter(ACCEPT_ALL);
+    g_ir_can.onReceive(on_ir_receive);
+    g_ir_can.events();
+    g_ir_can.enableFIFOInterrupt();
+
     started_ = true;
     return true;
 }
@@ -303,13 +360,20 @@ void CanManager::update(uint32_t now_ms) {
     if (!started_) return;
     now_ms_ = now_ms;
 
-    drain_rx();
-    poll_bus_errors();
+    drain_rx(g_can, vs_.bus, g_hw_overruns);
+    poll_bus_errors(g_can, vs_.bus);
+    drain_rx(g_ir_can, vs_.ir_bus, g_ir_hw_overruns);
+    poll_bus_errors(g_ir_can, vs_.ir_bus);
 }
 
 void CanManager::ingest(const CanFrame& frame, uint32_t now_ms) {
     const DispatchResult result = dispatch_frame(frame, vs_, now_ms);
     if (frame_hook_ != nullptr) frame_hook_(frame, now_ms, result);
+}
+
+// TODO: frame hook not called; no bus tag
+void CanManager::ingest_ir(const CanFrame& frame, uint32_t now_ms) {
+    dispatch_ir_frame(frame, vs_, now_ms);
 }
 
 bool CanManager::send(const CanFrame& frame) {
@@ -338,29 +402,32 @@ bool CanManager::is_tx_allowed(uint32_t id) {
     return id == can_ids::dash::speed;
 }
 
-void CanManager::drain_rx() {
-    const uint32_t depth = g_can.getRXQueueCount();
-    if (depth > vs_.bus.rx_queue_high_water) vs_.bus.rx_queue_high_water = depth;
+// Templated so both buses share one drain and one error poll
+template <typename Bus>
+void CanManager::drain_rx(Bus& bus, CanBusHealth& health, const uint32_t& hw_overruns) {
+    const uint32_t depth = bus.getRXQueueCount();
+    if (depth > health.rx_queue_high_water) health.rx_queue_high_water = depth;
 
     g_callback_now_ms = now_ms_;
     uint16_t n = 0;
     do {
-        g_can.events();
+        bus.events();
         ++n;
-    } while (g_can.getRXQueueCount() > 0 && n < cfg_.max_frames_per_update);
+    } while (bus.getRXQueueCount() > 0 && n < cfg_.max_frames_per_update);
 
-    vs_.bus.rx_hw_overrun = g_hw_overruns;
+    health.rx_hw_overrun = hw_overruns;
 }
 
-void CanManager::poll_bus_errors() {
+template <typename Bus>
+void CanManager::poll_bus_errors(Bus& bus, CanBusHealth& health) {
     CAN_error_t err;
-    if (!g_can.error(err, false)) return;
+    if (!bus.error(err, false)) return;
 
-    vs_.bus.rx_err_counter = err.RX_ERR_COUNTER;
-    vs_.bus.tx_err_counter = err.TX_ERR_COUNTER;
+    health.rx_err_counter = err.RX_ERR_COUNTER;
+    health.tx_err_counter = err.TX_ERR_COUNTER;
     const uint32_t fltconf = (err.ESR1 >> 4) & 0x3u;
-    vs_.bus.error_passive  = (fltconf == 1u);
-    vs_.bus.bus_off        = (fltconf >= 2u);
+    health.error_passive  = (fltconf == 1u);
+    health.bus_off        = (fltconf >= 2u);
 }
 
 void setup() {

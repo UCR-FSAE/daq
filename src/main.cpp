@@ -4,6 +4,7 @@
 #include "faults.h"
 #include "GPS.h"
 #include "WheelSpeed.h"
+#include "TeensyAdc.h"
 // See "DAQ DOC" for peripheral PNs
 // See "VCU Pinouts" google sheet for pinouts
 
@@ -61,6 +62,9 @@ void setup() {
   // wheel speed: 4 hall sensors via DIG1-DIG4 buffers (pins 29-32), interrupt driven
   WheelSpeed::begin();
 
+  // built-in ADC: front shocks (pins 24/25) + steering (pin 26), 0-5 V via 5V->3.3V dividers
+  TeensyAdc::begin();
+
   // SD card logger (new boot number, rolling 64 MB parts)
   if (!sdLoggerBegin()) Serial.println("SD init failed");
 }
@@ -68,7 +72,8 @@ void setup() {
 void loop() {
   // put your main code here, to run repeatedly:
 
-  // collect adc data (4x shock pots, 1x steering pot, 1x flow meter)
+  // collect adc data (27E front board: 2x front shock pots @ 500 Hz, steering pot @ 100 Hz)
+  TeensyAdc::update(current_time_ms);   // STEER/FL/FR show in the 1 Hz status row (DaqLog.cpp)
 
   // collect thermistor data (4x brake pad temps, 2x coolant temps)
 

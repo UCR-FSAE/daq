@@ -13,7 +13,7 @@
 // 1 entry per fault. Add new faults before FAULT_COUNT and in the same order in FAULT_INFO (faults.cpp).
 enum Fault : uint8_t {
     // stale data -> sensor stopped sending (set by checkFaults)
-    FAULT_ADC_STALE = 0, // ADC-01  ADS8688 stopped returning data
+    FAULT_ADC_STALE = 0, // ADC-01  Teensy built-in ADC (TeensyAdc: front shocks + steering) stopped updating last_adc_ms
     FAULT_TC_STALE,      // TC-01   2x coolant thermocouples (K-type, MCP960x on I2C)
     FAULT_IMU_STALE,     // IMU-01
     FAULT_GPS_STALE,     // // GPS-01  no valid RMC status 'A' for GPS_TIMEOUT_MS, TinyGPS age invalid

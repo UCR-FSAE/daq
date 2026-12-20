@@ -23,13 +23,10 @@ static bool faultTablePrinted = false;
 // replace them with fake devices.
 // ---------------------------------------------------------------------------
 
-// IMU (26E board only, IMU_PROBE_WIRE2=1): ICM-20948 on Wire2 (SDA 25 / SCL 24), WHO_AM_I register 0x00 reads 0xEA,
-// address 0x69 (AD0 high) or 0x68 (same as WILL/IMU). Probe only; once WILL/IMU is
-// merged, imuProbe() should call IMU::begin() and imuPoll() IMU::update() + fill imuSample.
-// IMU_PROBE_WIRE2: 1 = probe the IMU on Wire2 pins 24/25 (26E board).
-// 0 (default) = never touch Wire2, imu reports ABSENT. On the 27E Rev1 the IMU's SDA/SCL
-// aren't routed to the Teensy (only INT -> pin 5), and pins 24/25 are SHOCK_1/SHOCK_2:
-// starting Wire2 there turns on the I2C pull-ups and the shocks read ~4095.
+// IMU probe, 26E board only (IMU_PROBE_WIRE2=1): ICM-20948 on Wire2 (SDA 25 / SCL 24),
+// WHO_AM_I (reg 0x00) = 0xEA at 0x69 or 0x68. Default 0 = never touch Wire2, imu is ABSENT:
+// on the 27E, pins 24/25 are SHOCK_1/SHOCK_2 and the IMU's I2C isn't routed (only INT -> pin 5).
+// Probe only; once WILL/IMU is merged, imuProbe()/imuPoll() should call IMU::begin()/update().
 #ifndef IMU_PROBE_WIRE2
 #define IMU_PROBE_WIRE2 0
 #endif

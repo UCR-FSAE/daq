@@ -60,3 +60,6 @@ private:
     uint8_t      dash_counter_    = 0;
     bool         started_         = false;
 };
+
+// Shared instance, defined in can_manager.cpp
+extern CanManager can_mgr;

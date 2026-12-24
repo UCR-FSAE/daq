@@ -1,11 +1,8 @@
 #include <Arduino.h>
-#include <elapsedMillis.h>
 #include <FlexCAN_T4.h>
 #include <string.h>
 #include <cmath>
 #include "can_manager.h"
-
-elapsedMillis current_time_ms;
 
 CanManager can_mgr;
 
@@ -428,24 +425,4 @@ void CanManager::poll_bus_errors(Bus& bus, CanBusHealth& health) {
     const uint32_t fltconf = (err.ESR1 >> 4) & 0x3u;
     health.error_passive  = (fltconf == 1u);
     health.bus_off        = (fltconf >= 2u);
-}
-
-void setup() {
-  // put your setup code here, to run once:
-  // CAN RX and TX Pinouts
-  // constexpr uint8_t TEENSY_RX_PIN =     23;
-  // constexpr uint8_t TEENSY_TX_PIN =     22;
-
-  // serial writing
-  Serial.begin(115200);
-  
-  can_mgr.begin();
-}
-
-void loop() {
-  // collect can data
-  can_mgr.update(current_time_ms);
-
-  // write to sd card
-
 }

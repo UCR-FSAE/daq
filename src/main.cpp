@@ -1,6 +1,11 @@
+
 #include <Arduino.h>
 #include "GPS.h"
+#include "WheelSpeed.h"
 #include <elapsedMillis.h>
+#include "SensorSamples.h"
+#include "can_manager.h"
+#include "TeensyAdc.h"
 // See "DAQ DOC" for peripheral PNs
 // See "VCU Pinouts" google sheet for pinouts
 
@@ -9,6 +14,7 @@
 elapsedMillis current_time_ms;
 
 void setup() {
+    
   // put your setup code here, to run once:
   // CAN RX and TX Pinouts
   // constexpr uint8_t TEENSY_RX_PIN =     23;
@@ -30,6 +36,7 @@ void setup() {
   // constexpr uint8_t DIG2_PIN =          30;
   // constexpr uint8_t DIG3_PIN =          31;
   // constexpr uint8_t DIG4_PIN =          32;
+  WheelSpeed::begin(); // ^^^ uses the four digital pins above ^^^
 
   // TELEM pins
   // constexpr uint8_t TELEM_RX_PIN =      7;
@@ -46,16 +53,26 @@ void setup() {
   Serial.begin(115200);
   
   gps::gpsInit();
+
+  // SD card logger (new boot number, rolling 64 MB parts)
+  if (!sdLoggerBegin()) Serial.println("SD init failed");
+
+  TeensyAdc::begin();
+  
+  can_mgr.begin();
 }
 
 void loop() {
+    if (WheelSpeed::update()) {
+        const auto& ws = WheelSpeed::getData();
+    } 
   // put your main code here, to run repeatedly:
 
-  // collect adc data (4x shock pots, 1x steering pot, 1x flow meter)
+  // collect adc data (2x front shock pots @ 500 Hz, steering pot @ 100 Hz)
+  TeensyAdc::update(current_time_ms);
 
-  // collect thermistor data (4x brake pad temps, 2x coolant temps)
-
-  // collect can data (CAN lol, im not writing allat)
+  // collect can data (see can_signals.h for accessable data)
+  can_mgr.update(current_time_ms);
   
   // collect gps data (lat, lon, speed, time)
   if (gps::update()) {
@@ -71,8 +88,8 @@ void loop() {
 
   // collect IMU data (longitudinal, lateral, & vertical accel as well as roll pitch & yaw rate)
 
-  // write to telemetry
+  // write speed to CAN
 
   // write to sd card
-
+  logSensorsToSD();
 }

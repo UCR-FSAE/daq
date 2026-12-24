@@ -30,27 +30,27 @@ namespace inv {
 constexpr uint32_t base = 0x0A0;
 
 // Controller Broadcasted CAN Messages
-constexpr uint32_t temp1                   = base + 0x00;
-constexpr uint32_t temp3                   = base + 0x02;
-constexpr uint32_t motor_pos               = base + 0x05;
-constexpr uint32_t curr                    = base + 0x06;
-constexpr uint32_t volts                   = base + 0x07;
-constexpr uint32_t int_volts               = base + 0x09;
-constexpr uint32_t states                  = base + 0x0A;
-constexpr uint32_t faults                  = base + 0x0B;
-constexpr uint32_t torque                  = base + 0x0C;
+constexpr uint32_t temp1             = base + 0x00;
+constexpr uint32_t temp3             = base + 0x02;
+constexpr uint32_t motor_pos         = base + 0x05;
+constexpr uint32_t curr              = base + 0x06;
+constexpr uint32_t volts             = base + 0x07;
+constexpr uint32_t int_volts         = base + 0x09;
+constexpr uint32_t states            = base + 0x0A;
+constexpr uint32_t faults            = base + 0x0B;
+constexpr uint32_t torque            = base + 0x0C;
 
 // VCU to Inverter command IDs
-constexpr uint32_t cmd_msg                 = base + 0x20;
-constexpr uint32_t param_cmd               = base + 0x21;
-constexpr uint32_t param_resp              = base + 0x22;
+constexpr uint32_t cmd_msg           = base + 0x20;
+constexpr uint32_t param_cmd         = base + 0x21;
+constexpr uint32_t param_resp        = base + 0x22;
 
 // Highest ID in Inverters reserved block
-constexpr uint32_t range_end               = base + 0x3F;
+constexpr uint32_t range_end         = base + 0x3F;
 
-constexpr uint8_t  dlc                     = 8;
-constexpr uint16_t period_slow_ms          = 100;
-constexpr uint16_t period_fast_ms          = 10;
+constexpr uint8_t  dlc               = 8;
+constexpr uint16_t period_slow_ms    = 100;
+constexpr uint16_t period_fast_ms    = 10;
 }
 
 // --------------
@@ -58,9 +58,9 @@ constexpr uint16_t period_fast_ms          = 10;
 // --------------
 namespace vcu {
 
-constexpr uint32_t status                  = UNASSIGNED;   // TODO
-constexpr uint8_t  dlc_status              = 3;
-constexpr uint16_t period_ms               = 10;
+constexpr uint32_t status            = UNASSIGNED;   // TODO
+constexpr uint8_t  dlc_status        = 3;
+constexpr uint16_t period_ms         = 10;
 }
 
 // -------------------
@@ -68,17 +68,17 @@ constexpr uint16_t period_ms               = 10;
 // -------------------
 namespace rear_daq {
 
-constexpr uint32_t wheels                  = UNASSIGNED;   // TODO
-constexpr uint32_t thermal                 = UNASSIGNED;   // TODO: rear brake rotor temps + coolant temps
-constexpr uint32_t cool_shock              = UNASSIGNED;   // TODO
+constexpr uint32_t wheels            = UNASSIGNED;   // TODO
+constexpr uint32_t thermal           = UNASSIGNED;   // TODO: rear brake rotor temps + coolant temps
+constexpr uint32_t cool_shock        = UNASSIGNED;   // TODO
 
-constexpr uint8_t dlc_wheels               = 4;
-constexpr uint8_t dlc_thermal              = 8;
-constexpr uint8_t dlc_cool_shock           = 6;
+constexpr uint8_t dlc_wheels         = 4;
+constexpr uint8_t dlc_thermal        = 8;
+constexpr uint8_t dlc_cool_shock     = 6;
 
-constexpr uint16_t period_wheels_ms        = 10;           // TODO: confirm wheel speed wants >= 100 Hz
-constexpr uint16_t period_thermal_ms       = 100;          // TODO: confirm temps change slowly
-constexpr uint16_t period_shock_ms         = 10;
+constexpr uint16_t period_wheels_ms  = 10;           // TODO: confirm wheel speed wants >= 100 Hz
+constexpr uint16_t period_thermal_ms = 100;          // TODO: confirm temps change slowly
+constexpr uint16_t period_shock_ms   = 10;
 }
 
 // -----------------------------------------
@@ -87,18 +87,18 @@ constexpr uint16_t period_shock_ms         = 10;
 // Front sensors talk on the private bus; the rear DAQ forwards its sensors' raw frames onto the vehicle bus under new IDs
 namespace ir {
 
-constexpr uint32_t private_baud_rate       = 500000;       // TODO: confirm
+constexpr uint32_t private_baud_rate = 500000;       // TODO: confirm
 
 // Private bus: each sensor's own ID
-constexpr uint32_t front_left              = UNASSIGNED;   // TODO: confirm
-constexpr uint32_t front_right             = UNASSIGNED;   // TODO: confirm
+constexpr uint32_t front_left        = UNASSIGNED;   // TODO: confirm
+constexpr uint32_t front_right       = UNASSIGNED;   // TODO: confirm
 
 // Vehicle bus: remapped by the rear DAQ
-constexpr uint32_t rear_left               = UNASSIGNED;   // TODO: confirm
-constexpr uint32_t rear_right              = UNASSIGNED;   // TODO: confirm
+constexpr uint32_t rear_left         = UNASSIGNED;   // TODO: confirm
+constexpr uint32_t rear_right        = UNASSIGNED;   // TODO: confirm
 
-constexpr uint8_t  dlc                     = 8;            // TODO: confirm
-constexpr uint16_t period_ms               = 20;           // TODO: confirm
+constexpr uint8_t  dlc               = 8;            // TODO: confirm
+constexpr uint16_t period_ms         = 20;           // TODO: confirm
 }
 
 // --------------
@@ -106,28 +106,28 @@ constexpr uint16_t period_ms               = 20;           // TODO: confirm
 // --------------
 namespace bms {
 
-constexpr uint32_t cell_temps              = 0x60D;
-constexpr uint32_t pack                    = UNASSIGNED;   // TODO
-constexpr uint32_t rms                     = UNASSIGNED;   // TODO
-constexpr uint32_t cell_volts              = UNASSIGNED;   // TODO: max/min/avg
-constexpr uint32_t status                  = UNASSIGNED;   // TODO
+constexpr uint32_t cell_temps        = 0x60D;
+constexpr uint32_t pack              = UNASSIGNED;   // TODO
+constexpr uint32_t rms               = UNASSIGNED;   // TODO
+constexpr uint32_t cell_volts        = UNASSIGNED;   // TODO: max/min/avg
+constexpr uint32_t status            = UNASSIGNED;   // TODO
 
-constexpr uint8_t dlc_cell_temps           = 6;
-constexpr uint8_t dlc_pack                 = 7;
-constexpr uint8_t dlc_rms                  = 4;
-constexpr uint8_t dlc_cell_volts           = 6;
-constexpr uint8_t dlc_status               = 4;
+constexpr uint8_t dlc_cell_temps     = 6;
+constexpr uint8_t dlc_pack           = 7;
+constexpr uint8_t dlc_rms            = 4;
+constexpr uint8_t dlc_cell_volts     = 6;
+constexpr uint8_t dlc_status         = 4;
 
-constexpr uint16_t period_ms               = 100;
+constexpr uint16_t period_ms         = 100;
 }
 
 // ----------
 // Dash — TX
 // ----------
 namespace dash {
-constexpr uint32_t speed                    = UNASSIGNED;   // TODO: vehicle speed frame
-constexpr uint8_t  dlc_speed                = 4;
-constexpr uint16_t period_ms                = 50;
+constexpr uint32_t speed              = UNASSIGNED;   // TODO: vehicle speed frame
+constexpr uint8_t  dlc_speed          = 4;
+constexpr uint16_t period_ms          = 50;
 }
 
 // Every ID this node receives

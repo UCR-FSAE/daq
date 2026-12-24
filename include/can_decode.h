@@ -99,7 +99,7 @@ constexpr float current_abs_a   =  1000.0f;
 constexpr float torque_abs_nm   =  500.0f;
 
 constexpr float tire_temp_min_c = 0.0f;   // TODO: sensor range unsure
-constexpr float tire_temp_max_c =  0.0f;  // TODO: sensor range unsure
+constexpr float tire_temp_max_c = 0.0f;   // TODO: sensor range unsure
 }
 
 // ----------

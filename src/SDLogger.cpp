@@ -148,6 +148,8 @@ static void fail() {
     if (spareReady) { files[cur ^ 1].remove(); spareReady = false; }
 }
 
+static void preallocateSpare();
+
 bool begin(const HeaderInfo& hdr) {
     if (running) return true;
     const uint32_t t0 = millis();
@@ -161,8 +163,7 @@ bool begin(const HeaderInfo& hdr) {
         bootChosen = true; nextPart = 0;
     }
     ensureRoom();
-    // Only ONE 64 MiB part is preallocated here (was 1 GiB): the spare is armed later from
-    // service() when the buffer is nearly empty. This is what cuts the ~6 s startup.
+    // One 64 MiB part is preallocated here
     cur = 0; spareReady = false;
     if (nextPart > MAX_PART) { writeErrors++; full = true; return false; }
     if (!openPart(cur, nextPart)) { writeErrors++; return false; }
@@ -171,6 +172,9 @@ bool begin(const HeaderInfo& hdr) {
     fileBytes = 0; fileStartMs = millis();
     writeHeader();
     running = true; full = false; rotatePending = syncPending = false; sinceSync = 0;
+    // Start CAN after this returns; a failed spare is retried from service() as before
+    preallocateSpare();
+    if (!freeKnown) computeFree();
     startupMs = millis() - t0;
     return true;
 }

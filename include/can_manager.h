@@ -61,5 +61,5 @@ private:
     bool         started_         = false;
 };
 
-// Shared instance, defined in can_manager.cpp
+// Shared instance
 extern CanManager can_mgr;

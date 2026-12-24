@@ -1,5 +1,7 @@
 #include <Arduino.h>
 #include <elapsedMillis.h>
+#include "SensorSamples.h"
+#include "faults.h"
 #include "can_manager.h"
 // See "DAQ DOC" for peripheral PNs
 // See "VCU Pinouts" google sheet for pinouts
@@ -45,6 +47,8 @@ void setup() {
   // serial writing
   Serial.begin(115200);
 
+  // SD card logger (new boot number, rolling 64 MB parts)
+  if (!sdLoggerBegin()) Serial.println("SD init failed");
   can_mgr.begin();
 }
 
@@ -65,5 +69,8 @@ void loop() {
   // write to telemetry
 
   // write to sd card
+  logSensorsToSD();
 
+  // check for faults + run their actions (keep this at the end of loop)
+  checkFaults(current_time_ms);
 }

@@ -164,7 +164,7 @@ void update() {
     wheelSpeedSample.data.speedRpm[3] = NAN;
 
     wheelSpeedSample.updated = true;
-    wheelSpeedSample.timestampMs = micros();
+    wheelSpeedSample.timestampMs = millis();
 }
 
 } // namespace WheelSpeed

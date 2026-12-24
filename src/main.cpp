@@ -1,6 +1,12 @@
 
 #include <Arduino.h>
 #include "WheelSpeed.h"
+#include <elapsedMillis.h>
+#include "SensorSamples.h"
+#include "can_manager.h"
+#include "TeensyAdc.h"
+// See "DAQ DOC" for peripheral PNs
+// See "VCU Pinouts" google sheet for pinouts
 
 // current_time_ms is always an up-to-date variable storing the elapsed time since startup in milliseconds
 // USE CURRENT_TIME_MS FOR INTERUPT TIMESTAMPS AND DATA SENDING RATES
@@ -44,10 +50,33 @@ void setup() {
 
   // serial writing
   Serial.begin(115200);
+
+  // SD card logger (new boot number, rolling 64 MB parts)
+  if (!sdLoggerBegin()) Serial.println("SD init failed");
+
+  TeensyAdc::begin();
+  
+  can_mgr.begin();
 }
 
 void loop() {
     if (WheelSpeed::update()) {
         const auto& ws = WheelSpeed::getData();
     } 
+  // put your main code here, to run repeatedly:
+
+  // collect adc data (2x front shock pots @ 500 Hz, steering pot @ 100 Hz)
+  TeensyAdc::update(current_time_ms);
+
+  // collect can data (see can_signals.h for accessable data)
+  can_mgr.update(current_time_ms);
+  
+  // collect gps data (speed, time, lon/lat)
+
+  // collect IMU data (longitudinal, lateral, & vertical accel as well as roll pitch & yaw rate)
+
+  // write speed to CAN
+
+  // write to sd card
+  logSensorsToSD();
 }

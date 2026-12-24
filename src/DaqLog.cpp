@@ -5,7 +5,6 @@
 #include "SensorHealth.h"
 #include "SDLogger.h"
 #include "LogConfig.h"
-#include "faults.h"
 
 #ifndef DAQLOG_SERIAL_STATUS
 #define DAQLOG_SERIAL_STATUS 1     // print the 1 Hz status line on USB Serial
@@ -142,20 +141,19 @@ static void writeStatus(uint32_t now) {
 }
 
 void logSensorsToSD() {
-    const uint32_t now = current_time_ms;
-    SensorHealth::service(now);                            // probe/poll hot-plug sensors, alive/stale
+    if (loggingRequestSample.data.log) {
+        // writes only if flag set, then clears
+        SDLogger::logIfNew(REC_CAR_SPEED,  carSpeedSample);
+        SDLogger::logIfNew(REC_WHEEL_SPEED,  wheelSpeedSample);
+        SDLogger::logIfNew(REC_BRAKE_TEMP,  brakeTempSample);
+        SDLogger::logIfNew(REC_SHOCK_LENGTH,  shockPotSample);
+        SDLogger::logIfNew(REC_STEERING_ANGLE,  steeringSample);
+        SDLogger::logIfNew(REC_GPS_LOCATION,  gpsLocationSample);
+        SDLogger::logIfNew(REC_GPS_SPEED,  gpsSpeedSample);
+        SDLogger::logIfNew(REC_GPS_COURSE,  gpsCourseSample);
+        SDLogger::logIfNew(REC_COOLING_DATA,  coolingSample);
+        // ... //
 
-    // Bridge for Brian's stale check until drivers set last_imu_ms themselves.
-    if (imuSample.newSample) last_imu_ms = imuSample.timestampMs;
-
-    SDLogger::logIfNew(REC_CAR_SPEED,  carSpeedSample);   // writes only if flag set, then clears
-    SDLogger::logIfNew(REC_IMU,        imuSample);
-    SDLogger::logIfNew(REC_BRAKE_TEMP, brakeTempSample);
-    SDLogger::logIfNew(REC_SHOCK_POT,  shockPotSample);
-    SDLogger::logIfNew(REC_STEERING,   steeringSample);
-
-    static uint32_t lastStatus = 0;
-    if (now - lastStatus >= 1000) { lastStatus = now; updateSdFaults(); writeStatus(now); }
-
-    SDLogger::service();                                   // one sector write if card isn't busy
+        SDLogger::service();  // one sector write if card isn't busy
+    }
 }

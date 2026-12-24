@@ -1,6 +1,5 @@
 #include "TeensyAdc.h"
 #include "SensorSamples.h"
-#include "faults.h"
 
 namespace TeensyAdc {
 
@@ -47,16 +46,14 @@ void update(uint32_t now_ms) {
         shockPotSample.data.travelMm[2] = NAN;   // rear shocks are not on this board
         shockPotSample.data.travelMm[3] = NAN;
         shockPotSample.timestampMs = now_ms;
-        shockPotSample.newSample = true;
-        last_adc_ms = now_ms;
+        shockPotSample.updated = true;
     }
     if (due(now_ms, lastSteerMs, STEER_PERIOD_MS)) {
         readChannel(STEERING);
         steeringSample.data.angleDeg = isOpen(STEERING) ? NAN
                                      : (countsToSensorVolts(raw[STEERING]) - STEER_V_CENTER) * STEER_DEG_PER_V;
         steeringSample.timestampMs = now_ms;
-        steeringSample.newSample = true;
-        last_adc_ms = now_ms;
+        steeringSample.updated = true;
     }
 }
 

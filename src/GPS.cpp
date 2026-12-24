@@ -1,8 +1,7 @@
 #include <GPS.h>
+#include <SensorSamples.h>
 
 TinyGPSPlus NEO_M8N;
-gps::Measurement data = {};
-gps::Update_Flags new_data = {};
 
 void gps::gpsInit() {
   // Adding size to the gps serial buffer in case other code (ie sd card) stalls
@@ -12,7 +11,7 @@ void gps::gpsInit() {
   GPS_SERIAL.begin(GPS_BAUD);
 }
 
-bool gps::update() {
+void gps::update(elapsedMillis& daq_time) {
   bool updated = false;
 
   while(GPS_SERIAL.available()) {  // technically non-blocking because buffer is fixed at 2048, need to make sure this doesn't cause issues
@@ -21,43 +20,26 @@ bool gps::update() {
     }
   }
 
-  if (!updated) return false;
+  if (!updated) return;
 
   if (NEO_M8N.location.isValid() && NEO_M8N.location.isUpdated()) {
-    data.age = NEO_M8N.location.age();
-    data.lat = NEO_M8N.location.lat();
-    data.lon = NEO_M8N.location.lng();
+    gpsLocationSample.data.ageMs = NEO_M8N.location.age();
+    gpsLocationSample.data.latDeg = NEO_M8N.location.lat();
+    gpsLocationSample.data.lonDeg = NEO_M8N.location.lng();
 
-    new_data.age = true;
-    new_data.lat = true;
-    new_data.lon = true;
-  } else {
-    new_data.age = false;
-    new_data.lat = false;
-    new_data.lon = false;
-  }
+    gpsLocationSample.updated = true;
+    gpsLocationSample.timestampMs = daq_time;
+  } 
 
   if (NEO_M8N.speed.isValid() && NEO_M8N.speed.isUpdated()) {
-    data.speed = NEO_M8N.speed.mps();
-    new_data.speed = true;
-  } else {
-    new_data.speed = false;
-  }
+    gpsSpeedSample.data.speedMps = NEO_M8N.speed.mps();
+    gpsSpeedSample.updated = true;
+    gpsSpeedSample.timestampMs = daq_time;
+  } 
 
   if (NEO_M8N.course.isValid() && NEO_M8N.course.isUpdated()) {
-    data.course = NEO_M8N.course.deg();
-    new_data.course = true;
-  } else {
-    new_data.course = false;
+    gpsCourseSample.data.courseDeg = NEO_M8N.course.deg();
+    gpsCourseSample.updated = true;
+    gpsCourseSample.timestampMs = daq_time;
   }
-
-  return true;
-}
-
-gps::Measurement& gps::getData(){
-  return data;
-}
-
-gps::Update_Flags& gps::getUpdates(){
-  return new_data;
 }

@@ -1,5 +1,4 @@
 #pragma once
-#include <Arduino.h>
 #include <elapsedMillis.h>
 #include "SensorSample.h"
 
@@ -10,10 +9,16 @@ extern elapsedMillis current_time_ms;
 // (data + timestampMs = current_time_ms, then newSample = true).
 // main.cpp's "write to sd card" step logs a slot only when its flag is set.
 extern SensorSample<CarSpeedData>  carSpeedSample;
-extern SensorSample<ImuData>       imuSample;
-extern SensorSample<BrakeTempData> brakeTempSample;
+extern SensorSample<WheelSpeedData>  wheelSpeedSample;
+extern SensorSample<BrakeTempData>  brakeTempSample;
 extern SensorSample<ShockPotData>  shockPotSample;
 extern SensorSample<SteeringData>  steeringSample;
+extern SensorSample<GpsLocationData>  gpsLocationSample;
+extern SensorSample<GpsSpeedData>  gpsSpeedSample;
+extern SensorSample<GpsCourseData>  gpsCourseSample;
+extern SensorSample<CoolingData>  coolingSample;
+// ... //
+extern SensorSample<LoggingRequestData>  loggingRequestSample;
 
 // Starts the SD logger (new boot number, first rolling part), registers every sensor
 // for health tracking and hooks the fault tracker into the log. Call once in setup().

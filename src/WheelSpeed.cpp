@@ -1,5 +1,6 @@
 
 #include "WheelSpeed.h"
+#include <SensorSamples.h>
 
 namespace WheelSpeed {
 
@@ -8,12 +9,12 @@ namespace {
 // ---------------- CONFIGURATION ----------------
 
 constexpr uint8_t PINS[COUNT] = {
-    29, 30, 31, 32
+    29, 30      // confirm these
 };
 
 // Adjust for actual gear tooth counts
 constexpr float PULSES_PER_REV[COUNT] = {
-    24.0f, 24.0f, 24.0f, 24.0f
+    24.0f, 24.0f
 };
 
 // Measurement interval: 20 ms | 50 Hz
@@ -36,7 +37,6 @@ volatile bool seenPulse[COUNT] = {};
 
 // ---------------- MODULE DATA ----------------
 
-Measurement data = {};
 uint32_t lastUpdateUs = 0;
 
 // ---------------- INTERRUPTS ----------------
@@ -62,8 +62,6 @@ void handlePulse(uint8_t wheel) {
 
 void isrFL() { handlePulse(FL); }
 void isrFR() { handlePulse(FR); }
-void isrRL() { handlePulse(RL); }
-void isrRR() { handlePulse(RR); }
 
 } // Anonymous namespace
 
@@ -84,26 +82,16 @@ void begin() {
         isrFR, RISING
     );
 
-    attachInterrupt(
-        digitalPinToInterrupt(PINS[RL]),
-        isrRL, RISING
-    );
-
-    attachInterrupt(
-        digitalPinToInterrupt(PINS[RR]),
-        isrRR, RISING
-    );
-
     lastUpdateUs = micros();
 }
 
 // ---------------- FREQUENCY CALCULATION ----------------
 
-bool update() {
+void update() {
     uint32_t now = micros();
 
     if ((uint32_t)(now - lastUpdateUs) < UPDATE_US) {
-        return false;
+        return;
     }
 
     uint32_t counts[COUNT];
@@ -164,19 +152,19 @@ bool update() {
             }
         }
 
-        data.frequencyHz[i] = hz;
+        wheelSpeedSample.data.frequencyHz[i] = hz;
 
-        data.rpm[i] =
+        wheelSpeedSample.data.speedRpm[i] =
             hz * 60.0f / PULSES_PER_REV[i];
     }
 
-    return true;
-}
+    wheelSpeedSample.data.frequencyHz[2] = NAN;
+    wheelSpeedSample.data.frequencyHz[3] = NAN;
+    wheelSpeedSample.data.speedRpm[2] = NAN;
+    wheelSpeedSample.data.speedRpm[3] = NAN;
 
-// ---------------- DATA ACCESS ----------------
-
-const Measurement& getData() {
-    return data;
+    wheelSpeedSample.updated = true;
+    wheelSpeedSample.timestampMs = micros();
 }
 
 } // namespace WheelSpeed

@@ -55,8 +55,6 @@ struct TypeInfo { uint8_t id; uint8_t len; const char* name; const char* fmt; };
 
 struct HeaderInfo {
     const TypeInfo*    types;   uint8_t nTypes;
-    const char* const* sensors; uint8_t nSensors;   // may be null/0
-    const char* const* faults;  uint8_t nFaults;    // may be null/0
 };
 
 struct Stats {
@@ -79,14 +77,14 @@ struct Stats {
 
 // Opens LOGbbbbb_000.BIN with a fresh boot number. Never overwrites.
 // Safe to call again after a failure (keeps the boot number, opens the next part).
-bool begin(const HeaderInfo& hdr);
+bool begin();
 bool writeRecord(uint8_t id, uint32_t tsMs, const void* payload, uint8_t len);
 
 // Logs sample only if newSample is set; clears the flag. Returns true if logged.
 template <typename T>
 bool logIfNew(uint8_t id, SensorSample<T>& s) {
-    if (!s.newSample) return false;
-    noInterrupts(); T d = s.data; uint32_t ts = s.timestampMs; s.newSample = false; interrupts();
+    if (!s.updated) return false;
+    noInterrupts(); T d = s.data; uint32_t ts = s.timestampMs; s.updated = false; interrupts();
     return writeRecord(id, ts, &d, sizeof(T));
 }
 

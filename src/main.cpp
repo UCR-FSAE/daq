@@ -1,17 +1,21 @@
 #include <elapsedMillis.h>
+
+#include "SDLogger.h"
+#include "SensorSamples.h"
+
+#include "can_manager.h"
+
 #include "GPS.h"
 #include "WheelSpeed.h"
-#include "SensorSamples.h"
-#include "can_manager.h"
 #include "TeensyAdc.h"
-// See "DAQ DOC" for peripheral PNs
+// Update "DAQ DOC" for correct peripheral PNs
 // See "VCU Pinouts" google sheet for pinouts
 
 // current_time_ms is always an up-to-date variable storing the elapsed time since startup in milliseconds
 elapsedMillis current_time_ms;
 
 void setup() {
-  // serial writing
+  // serial debugging
   Serial.begin(115200);
 
   // sensor reading
@@ -23,24 +27,29 @@ void setup() {
   can_mgr.begin();
 
   // sd card writing
-  if (!sdLoggerBegin()) Serial.println("SD init failed");
+  if (!SDLogger::begin()) Serial.println("SD init failed");
 }
 
 void loop() {
-  // collect CAN data (see can_signals.h for accessable data)
+  // collect data (see include/SensorSample.h "data types" section for full list of data/variables collected)
   can_mgr.update(current_time_ms);
-
-  // collect adc data (2x front shock pots @ 500 Hz, steering pot @ 100 Hz)
   TeensyAdc::update(current_time_ms);
-  
-  // collect gps data (lat, lon, speed, time)
   gps::update(current_time_ms);
-
-  // collect IMU data (longitudinal, lateral, & vertical accel as well as roll pitch & yaw rate)
-
-  // collect wheel speed data
-  WheelSpeed::update();
+  WheelSpeed::update(current_time_ms);
 
   // write to sd card
-  logSensorsToSD();
+  if (loggingRequestSample.data.log) {
+  // writes only if flag set, then clears
+    SDLogger::logIfNew(REC_CAR_SPEED,  carSpeedSample);
+    SDLogger::logIfNew(REC_WHEEL_SPEED,  wheelSpeedSample);
+    SDLogger::logIfNew(REC_BRAKE_TEMP,  brakeTempSample);
+    SDLogger::logIfNew(REC_SHOCK_LENGTH,  shockPotSample);
+    SDLogger::logIfNew(REC_STEERING_ANGLE,  steeringSample);
+    SDLogger::logIfNew(REC_GPS_LOCATION,  gpsLocationSample);
+    SDLogger::logIfNew(REC_GPS_SPEED,  gpsSpeedSample);
+    SDLogger::logIfNew(REC_GPS_COURSE,  gpsCourseSample);
+    // ... //
+
+    SDLogger::service();  // one sector write if card isn't busy
+  }
 }

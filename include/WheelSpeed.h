@@ -1,5 +1,6 @@
 #pragma once
 #include <Arduino.h>
+#include <elapsedMillis.h>
 
 namespace WheelSpeed {
 
@@ -13,6 +14,6 @@ enum Wheel : uint8_t {
 void begin();
 
 // only updates when new readings are available
-void update();
+void update(elapsedMillis&);
 
 }

@@ -10,7 +10,7 @@ struct SensorSample {
     volatile bool updated = false;
 };
 
-// Record IDs (keep in sync with tools/decode_sdlog.py and the file header table)
+// Record IDs (keep in sync with tools/decode_sdlog.py and the file header table(in include/LogConfig.h))
 enum RecordId : uint8_t {
     REC_PAD = 0,
     REC_CAR_SPEED,
@@ -21,35 +21,40 @@ enum RecordId : uint8_t {
     REC_GPS_LOCATION,
     REC_GPS_SPEED,
     REC_GPS_COURSE,
-    REC_COOLING_DATA
+    // ... //
 };
 
+// SD logging python code expects a very specific size for all these
+// data values that we need to enter (in include/LogConfig.h) so we add
+// __attribute__((packed)) to make sure the compiler doesn't pad vals
+#define PACKING __attribute__((packed))
+
 // --------------- Data types --------------------------------
-struct CarSpeedData { float speedMps; };
-struct WheelSpeedData { float frequencyHz[4], speedRpm[4]; };
+struct PACKING CarSpeedData { float speedMps; };
+struct PACKING WheelSpeedData { float frequencyHz[4], speedRpm[4]; };
 
-// struct ImuData { float ax, ay, az, gx, gy, gz; };  Need to see if this is CAN or not
+// struct __attribute__((packed)) ImuData { float ax, ay, az, gx, gy, gz; };  Need to see if this is CAN or not
 
-struct BrakeTempData { float tempC[4]; };
+struct PACKING BrakeTempData { float tempC[4]; };
 
-struct ShockPotData { float travelMm[4]; };
-struct SteeringData { float angleDeg; };
+struct PACKING ShockPotData { float travelMm[4]; };
+struct PACKING SteeringData { float angleDeg; };
 
-struct GpsLocationData { long ageMs; double latDeg, lonDeg; };
-struct GpsSpeedData { double speedMps; };
-struct GpsCourseData { double courseDeg; };
+struct PACKING GpsLocationData { long ageMs; double latDeg, lonDeg; };
+struct PACKING GpsSpeedData { double speedMps; };
+struct PACKING GpsCourseData { double courseDeg; };
 
-struct CoolingData { float flowLpm, tempC[2]; };
+struct PACKING CoolingData { float flowLpm, tempC[2]; };
 
-struct BmsTempData {  };
-struct BmsPackData {  };
-struct BmsSOCData {  };
-struct BmsFaultData {  };
+struct PACKING BmsTempData {  };
+struct PACKING BmsPackData {  };
+struct PACKING BmsSOCData {  };
+struct PACKING BmsFaultData {  };
 
-struct InverterData {  };
+// struct PACKING InverterData {  };
 
-struct VcuStateData {  };
+struct PACKING VcuStateData {  };
 
-struct LoggingRequestData { bool log; };
+struct PACKING LoggingRequestData { bool log; };
 
-// struct Faults {};    later :)
+// struct __attribute__((packed)) Faults {};    later :)

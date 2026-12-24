@@ -1,7 +1,6 @@
 #ifndef GPS_H
 #define GPS_H
 
-#include <TinyGPS++.h>
 #include <elapsedMillis.h>
 
 // GPS things

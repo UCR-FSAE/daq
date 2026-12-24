@@ -1,4 +1,5 @@
 #include "SDLogger.h"
+#include "LogConfig.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -14,7 +15,7 @@ static SdFs sd;
 static FsFile files[FILE_POOL];                 // issue #513: array of preallocated files...
 static RingBuf<FsFile, RING_BUF_SIZE> rb;       // ...and one RingBuf, re-pointed with rb.begin(&files[i])
 
-static HeaderInfo hdrInfo{};
+static HeaderInfo hdrInfo = { kLogTypes, kNumLogTypes };
 static uint8_t  cur = 0;                        // index of the file being written
 static bool     spareReady = false;             // files[cur ^ 1] is open + preallocated
 static uint16_t sparePart = 0;
@@ -121,7 +122,7 @@ static void writeHeader() {
     const char magic[8] = {'F','S','A','E','D','A','Q','\0'};
     const HeaderInfo& h = hdrInfo;
     const uint16_t hdrLen = 8 + 2 + 2 + 4 + 2 + 4 + 4 + 16 + 4
-                          + 1 + 34 * h.nTypes + 1 + 12 * h.nSensors + 1 + 16 * h.nFaults;
+                          + 1 + 34 * h.nTypes + 1 + 12 * h.nTypes + 1;
     const uint32_t startMs = millis();
     uint32_t rtc = rtc_get();
     if (rtc < 1577836800UL) rtc = 0;                     // before 2020 = RTC never set
@@ -135,10 +136,6 @@ static void writeHeader() {
         strncpy(nm, h.types[i].name, 15); strncpy(fm, h.types[i].fmt, 15);
         put(&h.types[i].id, 1); put(&h.types[i].len, 1); put(nm, 16); put(fm, 16);
     }
-    put(&h.nSensors, 1);
-    for (uint8_t i = 0; i < h.nSensors; i++) { char nm[12] = {0}; strncpy(nm, h.sensors[i], 11); put(nm, 12); }
-    put(&h.nFaults, 1);
-    for (uint8_t i = 0; i < h.nFaults; i++) { char nm[16] = {0}; strncpy(nm, h.faults[i], 15); put(nm, 16); }
 }
 
 static void fail() {
@@ -148,12 +145,9 @@ static void fail() {
     if (spareReady) { files[cur ^ 1].remove(); spareReady = false; }
 }
 
-static void preallocateSpare();
-
-bool begin(const HeaderInfo& hdr) {
+bool begin() {
     if (running) return true;
     const uint32_t t0 = millis();
-    hdrInfo = hdr;
     if (!sd.begin(SdioConfig(FIFO_SDIO))) { cardOk = false; return false; }
     cardOk = true;
     if (!bootChosen) {
@@ -172,8 +166,6 @@ bool begin(const HeaderInfo& hdr) {
     fileBytes = 0; fileStartMs = millis();
     writeHeader();
     running = true; full = false; rotatePending = syncPending = false; sinceSync = 0;
-    // Start CAN after this returns; a failed spare is retried from service() as before
-    preallocateSpare();
     if (!freeKnown) computeFree();
     startupMs = millis() - t0;
     return true;

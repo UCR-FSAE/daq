@@ -3,6 +3,7 @@
 #include <string.h>
 #include <cmath>
 #include "can_manager.h"
+#include "SensorSamples.h"
 
 CanManager can_mgr;
 

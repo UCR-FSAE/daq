@@ -16,15 +16,5 @@ extern SensorSample<SteeringData>  steeringSample;
 extern SensorSample<GpsLocationData>  gpsLocationSample;
 extern SensorSample<GpsSpeedData>  gpsSpeedSample;
 extern SensorSample<GpsCourseData>  gpsCourseSample;
-extern SensorSample<CoolingData>  coolingSample;
 // ... //
 extern SensorSample<LoggingRequestData>  loggingRequestSample;
-
-// Starts the SD logger (new boot number, first rolling part), registers every sensor
-// for health tracking and hooks the fault tracker into the log. Call once in setup().
-// (implemented in DaqLog.cpp)
-bool sdLoggerBegin();
-
-// Polls hot-plug sensors, logs every sensor whose flag is set, writes the 1 Hz status
-// record, then lets the SD card write if it's free. Non-blocking. Call once per loop().
-void logSensorsToSD();

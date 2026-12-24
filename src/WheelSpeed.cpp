@@ -17,6 +17,10 @@ constexpr float PULSES_PER_REV[COUNT] = {
     24.0f, 24.0f
 };
 
+// Wheel RPM to car speed constants
+constexpr float TIRE_DIAMETER_M = 16.0f * 0.0254f;  // 16 inch diam, 0.4064 m
+constexpr float RPM_TO_CAR_SPEED = PI * TIRE_DIAMETER_M / 60.0f; // magic constant, use like: rmp * RPM_TO_CAR_SPEED = car speed
+
 // Measurement interval: 20 ms | 50 Hz
 constexpr uint32_t UPDATE_US = 20000;
 
@@ -87,7 +91,7 @@ void begin() {
 
 // ---------------- FREQUENCY CALCULATION ----------------
 
-void update() {
+void update(elapsedMillis& daq_time) {
     uint32_t now = micros();
 
     if ((uint32_t)(now - lastUpdateUs) < UPDATE_US) {
@@ -164,7 +168,14 @@ void update() {
     wheelSpeedSample.data.speedRpm[3] = NAN;
 
     wheelSpeedSample.updated = true;
-    wheelSpeedSample.timestampMs = millis();
+    wheelSpeedSample.timestampMs = daq_time;
+
+    // update car speed as the average of the front wheels * the wheel diameter scaling factor
+    carSpeedSample.data.speedMps =
+        ((wheelSpeedSample.data.speedRpm[0] + wheelSpeedSample.data.speedRpm[1]) / 2.0) * RPM_TO_CAR_SPEED;
+
+    carSpeedSample.updated = true;
+    carSpeedSample.timestampMs = daq_time;
 }
 
 } // namespace WheelSpeed

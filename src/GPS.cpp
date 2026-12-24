@@ -1,5 +1,6 @@
 #include <GPS.h>
 #include <SensorSamples.h>
+#include <TinyGPS++.h>
 
 TinyGPSPlus NEO_M8N;
 

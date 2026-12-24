@@ -14,7 +14,6 @@
 
 struct CanConfig {
     bool listen_only = false;
-    bool enable_dash_tx = true;
     uint16_t max_frames_per_update = 64;
 };
 
@@ -31,7 +30,7 @@ public:
 
     bool begin(const CanConfig& cfg = CanConfig{});
 
-    // Drains RX queue, refreshes bus error state, sends due TX frames
+    // Drains RX queue, refreshes bus error state
     void update(uint32_t now_ms);
 
     // Decodes one frame
@@ -50,14 +49,11 @@ private:
     static bool is_tx_allowed(uint32_t id);
     template <typename Bus> void drain_rx(Bus& bus, CanBusHealth& health, const uint32_t& hw_overruns);
     template <typename Bus> void poll_bus_errors(Bus& bus, CanBusHealth& health);
-    void service_dash_tx(uint32_t now_ms);
 
     VehicleState vs_;
     CanConfig    cfg_;
     CanFrameHook frame_hook_      = nullptr;
     uint32_t     now_ms_          = 0;
-    uint32_t     last_dash_tx_ms_ = 0;
-    uint8_t      dash_counter_    = 0;
     bool         started_         = false;
 };
 

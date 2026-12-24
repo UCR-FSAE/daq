@@ -1,5 +1,6 @@
 
 #include <Arduino.h>
+#include "GPS.h"
 #include "WheelSpeed.h"
 #include <elapsedMillis.h>
 #include "SensorSamples.h"
@@ -50,6 +51,8 @@ void setup() {
 
   // serial writing
   Serial.begin(115200);
+  
+  gps::gpsInit();
 
   // SD card logger (new boot number, rolling 64 MB parts)
   if (!sdLoggerBegin()) Serial.println("SD init failed");
@@ -71,7 +74,17 @@ void loop() {
   // collect can data (see can_signals.h for accessable data)
   can_mgr.update(current_time_ms);
   
-  // collect gps data (speed, time, lon/lat)
+  // collect gps data (lat, lon, speed, time)
+  if (gps::update()) {
+    const auto& gps_data = gps::getData();
+    const auto& gps_updates = gps::getUpdates();
+    // example implementation for yall
+    if (gps_updates.age) Serial.println(gps_data.age);
+    if (gps_updates.lat) Serial.println(gps_data.lat);
+    if (gps_updates.lon) Serial.println(gps_data.lon);
+    if (gps_updates.speed) Serial.println(gps_data.speed);
+    if (gps_updates.course) Serial.println(gps_data.course);
+  }
 
   // collect IMU data (longitudinal, lateral, & vertical accel as well as roll pitch & yaw rate)
 

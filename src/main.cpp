@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <elapsedMillis.h>
+#include "can_manager.h"
 // See "DAQ DOC" for peripheral PNs
 // See "VCU Pinouts" google sheet for pinouts
 
@@ -43,6 +44,8 @@ void setup() {
 
   // serial writing
   Serial.begin(115200);
+
+  can_mgr.begin();
 }
 
 void loop() {
@@ -53,6 +56,7 @@ void loop() {
   // collect thermistor data (4x brake pad temps, 2x coolant temps)
 
   // collect can data (CAN lol, im not writing allat)
+  can_mgr.update(current_time_ms);
   
   // collect gps data (speed, time)
 

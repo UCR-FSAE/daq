@@ -1,4 +1,6 @@
+
 #include <Arduino.h>
+#include "WheelSpeed.h"
 #include <elapsedMillis.h>
 #include "SensorSamples.h"
 #include "can_manager.h"
@@ -11,6 +13,7 @@
 elapsedMillis current_time_ms;
 
 void setup() {
+    
   // put your setup code here, to run once:
   // CAN RX and TX Pinouts
   // constexpr uint8_t TEENSY_RX_PIN =     23;
@@ -32,6 +35,7 @@ void setup() {
   // constexpr uint8_t DIG2_PIN =          30;
   // constexpr uint8_t DIG3_PIN =          31;
   // constexpr uint8_t DIG4_PIN =          32;
+  WheelSpeed::begin(); // ^^^ uses the four digital pins above ^^^
 
   // TELEM pins
   // constexpr uint8_t TELEM_RX_PIN =      7;
@@ -56,6 +60,9 @@ void setup() {
 }
 
 void loop() {
+    if (WheelSpeed::update()) {
+        const auto& ws = WheelSpeed::getData();
+    } 
   // put your main code here, to run repeatedly:
 
   // collect adc data (2x front shock pots @ 500 Hz, steering pot @ 100 Hz)

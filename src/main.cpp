@@ -2,6 +2,7 @@
 #include <elapsedMillis.h>
 #include "SensorSamples.h"
 #include "faults.h"
+#include "can_manager.h"
 // See "DAQ DOC" for peripheral PNs
 // See "VCU Pinouts" google sheet for pinouts
 
@@ -48,6 +49,7 @@ void setup() {
 
   // SD card logger (new boot number, rolling 64 MB parts)
   if (!sdLoggerBegin()) Serial.println("SD init failed");
+  can_mgr.begin();
 }
 
 void loop() {
@@ -58,6 +60,7 @@ void loop() {
   // collect thermistor data (4x brake pad temps, 2x coolant temps)
 
   // collect can data (CAN lol, im not writing allat)
+  can_mgr.update(current_time_ms);
   
   // collect gps data (speed, time)
 

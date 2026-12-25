@@ -48,6 +48,16 @@ void loop() {
     SDLogger::logIfNew(REC_GPS_LOCATION,  gpsLocationSample);
     SDLogger::logIfNew(REC_GPS_SPEED,  gpsSpeedSample);
     SDLogger::logIfNew(REC_GPS_COURSE,  gpsCourseSample);
+    SDLogger::logIfNew(REC_INV_TEMPS1,  invTemps1Sample);
+    SDLogger::logIfNew(REC_INV_TEMPS3,  invTemps3Sample);
+    SDLogger::logIfNew(REC_INV_MOTOR_POS,  invMotorPosSample);
+    SDLogger::logIfNew(REC_INV_CURRENTS,  invCurrentsSample);
+    SDLogger::logIfNew(REC_INV_VOLTAGES,  invVoltagesSample);
+    SDLogger::logIfNew(REC_INV_INT_VOLTS,  invIntVoltsSample);
+    SDLogger::logIfNew(REC_INV_STATES,  invStatesSample);
+    SDLogger::logIfNew(REC_INV_FAULTS,  invFaultsSample);
+    SDLogger::logIfNew(REC_INV_TORQUE,  invTorqueSample);
+    SDLogger::logIfNew(REC_BMS_CELL_TEMPS,  bmsCellTempsSample);
     // ... //
 
     SDLogger::service();  // one sector write if card isn't busy

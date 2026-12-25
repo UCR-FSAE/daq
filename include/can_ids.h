@@ -69,7 +69,7 @@ constexpr uint16_t period_ms         = 10;
 namespace rear_daq {
 
 constexpr uint32_t wheels            = UNASSIGNED;   // TODO
-constexpr uint32_t thermal           = UNASSIGNED;   // TODO: rear brake rotor temps + coolant temps
+constexpr uint32_t thermal           = UNASSIGNED;   // TODO: coolant temps (rear rotor temps use ir::rear_*)
 constexpr uint32_t cool_shock        = UNASSIGNED;   // TODO
 
 constexpr uint8_t dlc_wheels         = 4;
@@ -81,10 +81,9 @@ constexpr uint16_t period_thermal_ms = 100;          // TODO: confirm temps chan
 constexpr uint16_t period_shock_ms   = 10;
 }
 
-// -----------------------------------------
-// IR Tire Temps - RX Only (PROPOSED layout)
-// -----------------------------------------
-// Front sensors talk on the private bus; the rear DAQ forwards its sensors' raw frames onto the vehicle bus under new IDs
+// --------------------------------
+// IR Brake Rotor Temps - RX Only
+// --------------------------------
 namespace ir {
 
 constexpr uint32_t private_baud_rate = 500000;       // TODO: confirm

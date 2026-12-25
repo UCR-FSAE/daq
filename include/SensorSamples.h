@@ -16,5 +16,15 @@ extern SensorSample<SteeringData>  steeringSample;
 extern SensorSample<GpsLocationData>  gpsLocationSample;
 extern SensorSample<GpsSpeedData>  gpsSpeedSample;
 extern SensorSample<GpsCourseData>  gpsCourseSample;
+extern SensorSample<InvTemps1>  invTemps1Sample;
+extern SensorSample<InvTemps3>  invTemps3Sample;
+extern SensorSample<InvMotorPos>  invMotorPosSample;
+extern SensorSample<InvCurrents>  invCurrentsSample;
+extern SensorSample<InvVoltages>  invVoltagesSample;
+extern SensorSample<InvIntVolts>  invIntVoltsSample;
+extern SensorSample<InvStates>  invStatesSample;
+extern SensorSample<InvFaults>  invFaultsSample;
+extern SensorSample<InvTorque>  invTorqueSample;
+extern SensorSample<BmsCellTemps>  bmsCellTempsSample;
 // ... //
 extern SensorSample<LoggingRequestData>  loggingRequestSample;

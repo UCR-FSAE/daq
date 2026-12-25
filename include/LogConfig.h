@@ -12,6 +12,16 @@ static const SDLogger::TypeInfo kLogTypes[] = {
     {REC_GPS_LOCATION,      sizeof(GpsLocationData),    "gps_location",     "<l2d"},
     {REC_GPS_SPEED,         sizeof(GpsSpeedData),       "gps_speed",        "<d"},
     {REC_GPS_COURSE,        sizeof(GpsCourseData),      "gps_course",       "<d"},
+    {REC_INV_TEMPS1,        sizeof(InvTemps1),          "inv_temps1",       "<4f"},
+    {REC_INV_TEMPS3,        sizeof(InvTemps3),          "inv_temps3",       "<4f"},
+    {REC_INV_MOTOR_POS,     sizeof(InvMotorPos),        "inv_motor_pos",    "<4f"},
+    {REC_INV_CURRENTS,      sizeof(InvCurrents),        "inv_currents",     "<4f"},
+    {REC_INV_VOLTAGES,      sizeof(InvVoltages),        "inv_voltages",     "<4f"},
+    {REC_INV_INT_VOLTS,     sizeof(InvIntVolts),        "inv_int_volts",    "<4f"},
+    {REC_INV_STATES,        sizeof(InvStates),          "inv_states",       "<3B5?"},
+    {REC_INV_FAULTS,        sizeof(InvFaults),          "inv_faults",       "<2I"},
+    {REC_INV_TORQUE,        sizeof(InvTorque),          "inv_torque",       "<3f"},
+    {REC_BMS_CELL_TEMPS,    sizeof(BmsCellTemps),       "bms_cell_temps",   "<3f"},
     // ... //
 };
 
@@ -23,4 +33,6 @@ static const uint8_t kNumLogTypes = sizeof(kLogTypes) / sizeof(kLogTypes[0]);
 // ? = bool
 // d = double
 // l = long
+// B = uint8_t
+// I = uint32_t
 // can be whatever order you want :)

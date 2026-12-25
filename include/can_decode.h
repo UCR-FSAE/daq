@@ -10,7 +10,9 @@
 
 #include <stdint.h>
 #include "can_ids.h"
-#include "can_signals.h"
+#include "SensorSample.h"
+
+struct CanBusHealth;
 
 struct CanFrame {
     uint32_t id       = 0;
@@ -98,8 +100,8 @@ constexpr float motor_rpm_abs   =  20000.0f;
 constexpr float current_abs_a   =  1000.0f;
 constexpr float torque_abs_nm   =  500.0f;
 
-constexpr float tire_temp_min_c = 0.0f;   // TODO: sensor range unsure
-constexpr float tire_temp_max_c = 0.0f;   // TODO: sensor range unsure
+constexpr float rotor_temp_min_c = 0.0f;   // TODO: sensor range unsure
+constexpr float rotor_temp_max_c = 0.0f;   // TODO: sensor range unsure
 }
 
 // ----------
@@ -117,12 +119,12 @@ DecodeStatus decode(const CanFrame& f, InvTorque& out);
 
 DecodeStatus decode(const CanFrame& f, BmsCellTemps& out);
 
-DecodeStatus decode(const CanFrame& f, TireTemps& out);
+DecodeStatus decode_rotor_temp(const CanFrame& f, float& temp_c);
 
 InvVsmState to_inv_vsm_state(uint8_t raw);
 InvState    to_inv_state(uint8_t raw);
 
-// Routes one frame to its decoder
-DispatchResult dispatch_frame(const CanFrame& f, VehicleState& vs, uint32_t now_ms);
+// Routes one frame to its decoder; accepted frames fill their SensorSample
+DispatchResult dispatch_frame(const CanFrame& f, CanBusHealth& bus, uint32_t now_ms);
 
-DispatchResult dispatch_ir_frame(const CanFrame& f, VehicleState& vs, uint32_t now_ms);
+DispatchResult dispatch_ir_frame(const CanFrame& f, CanBusHealth& bus, uint32_t now_ms);

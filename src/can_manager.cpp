@@ -3,6 +3,7 @@
 #include <string.h>
 #include <cmath>
 #include "can_manager.h"
+#include "SensorSamples.h"
 
 CanManager can_mgr;
 
@@ -26,23 +27,18 @@ struct RangeCheck {
 inline float s16(const CanFrame& f, uint8_t i, float scale) { return static_cast<float>(le_i16(f.data, i)) * scale; }
 inline float u16(const CanFrame& f, uint8_t i, float scale) { return static_cast<float>(le_u16(f.data, i)) * scale; }
 
+// Decodes one frame into its SensorSample; a bad frame keeps the last good value
 template <typename T>
-DispatchResult accept(Msg<T>& slot, const CanFrame& f, uint32_t now_ms) {
+DispatchResult accept(CanBusHealth& bus, SensorSample<T>& sample, const CanFrame& f, uint32_t now_ms) {
     T tmp;
     const DecodeStatus st = decode(f, tmp);
 
-    if (st == DecodeStatus::BadLength) {
-        ++slot.status.decode_errors;
-        return DispatchResult::Rejected;
-    }
-    if (st == DecodeStatus::Implausible) {
-        ++slot.status.implausible;
-    }
+    if (st == DecodeStatus::BadLength) return DispatchResult::Rejected;
+    if (st == DecodeStatus::Implausible) ++bus.rx_implausible;
 
-    slot.data              = tmp;
-    slot.status.last_rx_ms = now_ms;
-    slot.status.ever_rx    = true;
-    ++slot.status.rx_count;
+    sample.data        = tmp;
+    sample.timestampMs = now_ms;
+    sample.updated     = true;
     return DispatchResult::Accepted;
 }
 
@@ -206,13 +202,10 @@ DecodeStatus decode(const CanFrame& f, BmsCellTemps& out) {
 // -------------
 // IR Decoders
 // -------------
-DecodeStatus decode(const CanFrame& f, TireTemps& out) {
+DecodeStatus decode_rotor_temp(const CanFrame& f, float& temp_c) {
     if (f.len != can_ids::ir::dlc) return DecodeStatus::BadLength;
     RangeCheck rc;
-    out.inner_c     = rc(s16(f, 0, ir_scale::temp_c), limits::tire_temp_min_c, limits::tire_temp_max_c);
-    out.mid_inner_c = rc(s16(f, 2, ir_scale::temp_c), limits::tire_temp_min_c, limits::tire_temp_max_c);
-    out.mid_outer_c = rc(s16(f, 4, ir_scale::temp_c), limits::tire_temp_min_c, limits::tire_temp_max_c);
-    out.outer_c     = rc(s16(f, 6, ir_scale::temp_c), limits::tire_temp_min_c, limits::tire_temp_max_c);
+    temp_c = rc(s16(f, 0, ir_scale::temp_c), limits::rotor_temp_min_c, limits::rotor_temp_max_c);   // TODO: confirm byte layout
     return rc.status();
 }
 
@@ -228,54 +221,85 @@ void tally(CanBusHealth& bus, DispatchResult r) {
         case DispatchResult::Ignored:   ++bus.rx_ignored;    break;
     }
 }
+
+// brakeTempSample.data.tempC index
+enum Rotor : uint8_t { rotor_fr = 0, rotor_fl, rotor_br, rotor_bl, rotor_ct };
+
+uint32_t g_rotor_rx_ms[rotor_ct] = {};
+
+// The four sensors report separately but share one sample
+DispatchResult accept_rotor(CanBusHealth& bus, Rotor wheel, const CanFrame& f, uint32_t now_ms) {
+    float temp_c = NAN;
+    const DecodeStatus st = decode_rotor_temp(f, temp_c);
+
+    if (st == DecodeStatus::BadLength) return DispatchResult::Rejected;
+    if (st == DecodeStatus::Implausible) ++bus.rx_implausible;
+
+    g_rotor_rx_ms[wheel]               = now_ms;
+    brakeTempSample.data.tempC[wheel]  = temp_c;
+    brakeTempSample.timestampMs        = now_ms;
+    brakeTempSample.updated            = true;
+    return DispatchResult::Accepted;
 }
 
-DispatchResult dispatch_frame(const CanFrame& f, VehicleState& vs, uint32_t now_ms) {
+// The other wheels keep the sample updating, so a dead sensor must not keep its last value
+void expire_rotor_temps(uint32_t now_ms) {
+    for (uint8_t i = 0; i < rotor_ct; i++) {
+        if (std::isnan(brakeTempSample.data.tempC[i])) continue;
+        if (now_ms - g_rotor_rx_ms[i] <= can_ids::timeout_for_period(can_ids::ir::period_ms)) continue;
+        brakeTempSample.data.tempC[i] = NAN;
+        brakeTempSample.timestampMs   = now_ms;
+        brakeTempSample.updated       = true;
+    }
+}
+}
+
+DispatchResult dispatch_frame(const CanFrame& f, CanBusHealth& bus, uint32_t now_ms) {
     namespace ids = can_ids;
 
-    ++vs.bus.rx_total;
-    vs.bus.last_any_rx_ms = now_ms;
-    vs.bus.ever_rx        = true;
+    ++bus.rx_total;
+    bus.last_any_rx_ms = now_ms;
+    bus.ever_rx        = true;
 
     DispatchResult r;
 
     if (f.extended || f.remote)              r = DispatchResult::Ignored;
     // Inverter
-    else if (f.id == ids::inv::temp1)        r = accept(vs.inverter.temps1,    f, now_ms);
-    else if (f.id == ids::inv::temp3)        r = accept(vs.inverter.temps3,    f, now_ms);
-    else if (f.id == ids::inv::motor_pos)    r = accept(vs.inverter.motor_pos, f, now_ms);
-    else if (f.id == ids::inv::curr)         r = accept(vs.inverter.currents,  f, now_ms);
-    else if (f.id == ids::inv::volts)        r = accept(vs.inverter.voltages,  f, now_ms);
-    else if (f.id == ids::inv::int_volts)    r = accept(vs.inverter.int_volts, f, now_ms);
-    else if (f.id == ids::inv::states)       r = accept(vs.inverter.states,    f, now_ms);
-    else if (f.id == ids::inv::faults)       r = accept(vs.inverter.faults,    f, now_ms);
-    else if (f.id == ids::inv::torque)       r = accept(vs.inverter.torque,    f, now_ms);
+    else if (f.id == ids::inv::temp1)        r = accept(bus, invTemps1Sample,    f, now_ms);
+    else if (f.id == ids::inv::temp3)        r = accept(bus, invTemps3Sample,    f, now_ms);
+    else if (f.id == ids::inv::motor_pos)    r = accept(bus, invMotorPosSample,  f, now_ms);
+    else if (f.id == ids::inv::curr)         r = accept(bus, invCurrentsSample,  f, now_ms);
+    else if (f.id == ids::inv::volts)        r = accept(bus, invVoltagesSample,  f, now_ms);
+    else if (f.id == ids::inv::int_volts)    r = accept(bus, invIntVoltsSample,  f, now_ms);
+    else if (f.id == ids::inv::states)       r = accept(bus, invStatesSample,    f, now_ms);
+    else if (f.id == ids::inv::faults)       r = accept(bus, invFaultsSample,    f, now_ms);
+    else if (f.id == ids::inv::torque)       r = accept(bus, invTorqueSample,    f, now_ms);
     // BMS
-    else if (f.id == ids::bms::cell_temps)   r = accept(vs.bms.cell_temps,     f, now_ms);
+    else if (f.id == ids::bms::cell_temps)   r = accept(bus, bmsCellTempsSample, f, now_ms);
     // Rear IR
-    else if (f.id == ids::ir::rear_left)     r = accept(vs.ir.rear_left,       f, now_ms);
-    else if (f.id == ids::ir::rear_right)    r = accept(vs.ir.rear_right,      f, now_ms);
+    else if (f.id == ids::ir::rear_left)     r = accept_rotor(bus, rotor_bl, f, now_ms);
+    else if (f.id == ids::ir::rear_right)    r = accept_rotor(bus, rotor_br, f, now_ms);
     else                                     r = DispatchResult::UnknownId;
 
-    tally(vs.bus, r);
+    tally(bus, r);
     return r;
 }
 
-DispatchResult dispatch_ir_frame(const CanFrame& f, VehicleState& vs, uint32_t now_ms) {
+DispatchResult dispatch_ir_frame(const CanFrame& f, CanBusHealth& bus, uint32_t now_ms) {
     namespace ids = can_ids;
 
-    ++vs.ir_bus.rx_total;
-    vs.ir_bus.last_any_rx_ms = now_ms;
-    vs.ir_bus.ever_rx        = true;
+    ++bus.rx_total;
+    bus.last_any_rx_ms = now_ms;
+    bus.ever_rx        = true;
 
     DispatchResult r;
 
     if (f.extended || f.remote)              r = DispatchResult::Ignored;
-    else if (f.id == ids::ir::front_left)    r = accept(vs.ir.front_left,  f, now_ms);
-    else if (f.id == ids::ir::front_right)   r = accept(vs.ir.front_right, f, now_ms);
+    else if (f.id == ids::ir::front_left)    r = accept_rotor(bus, rotor_fl, f, now_ms);
+    else if (f.id == ids::ir::front_right)   r = accept_rotor(bus, rotor_fr, f, now_ms);
     else                                     r = DispatchResult::UnknownId;
 
-    tally(vs.ir_bus, r);
+    tally(bus, r);
     return r;
 }
 
@@ -291,7 +315,7 @@ namespace {
 
 FlexCAN_T4<CAN1, RX_SIZE_256, TX_SIZE_16> g_can;
 
-FlexCAN_T4<CAN3, RX_SIZE_256, TX_SIZE_16> g_ir_can;
+FlexCAN_T4<CAN2, RX_SIZE_256, TX_SIZE_16> g_ir_can;
 
 // Driver callbacks have no user-data arg, so the active manager lives here
 CanManager* g_active = nullptr;
@@ -357,25 +381,26 @@ void CanManager::update(uint32_t now_ms) {
     if (!started_) return;
     now_ms_ = now_ms;
 
-    drain_rx(g_can, vs_.bus, g_hw_overruns);
-    poll_bus_errors(g_can, vs_.bus);
-    drain_rx(g_ir_can, vs_.ir_bus, g_ir_hw_overruns);
-    poll_bus_errors(g_ir_can, vs_.ir_bus);
+    drain_rx(g_can, bus_, g_hw_overruns);
+    poll_bus_errors(g_can, bus_);
+    drain_rx(g_ir_can, ir_bus_, g_ir_hw_overruns);
+    poll_bus_errors(g_ir_can, ir_bus_);
+    expire_rotor_temps(now_ms);
 }
 
 void CanManager::ingest(const CanFrame& frame, uint32_t now_ms) {
-    const DispatchResult result = dispatch_frame(frame, vs_, now_ms);
+    const DispatchResult result = dispatch_frame(frame, bus_, now_ms);
     if (frame_hook_ != nullptr) frame_hook_(frame, now_ms, result);
 }
 
 // TODO: frame hook not called; no bus tag
 void CanManager::ingest_ir(const CanFrame& frame, uint32_t now_ms) {
-    dispatch_ir_frame(frame, vs_, now_ms);
+    dispatch_ir_frame(frame, ir_bus_, now_ms);
 }
 
 bool CanManager::send(const CanFrame& frame) {
     if (!started_ || cfg_.listen_only || !is_tx_allowed(frame.id) || frame.len > 8) {
-        ++vs_.bus.tx_blocked;
+        ++bus_.tx_blocked;
         return false;
     }
 
@@ -387,10 +412,10 @@ bool CanManager::send(const CanFrame& frame) {
     memcpy(msg.buf, frame.data, frame.len);
 
     if (g_can.write(msg) > 0) {
-        ++vs_.bus.tx_ok;
+        ++bus_.tx_ok;
         return true;
     }
-    ++vs_.bus.tx_fail;
+    ++bus_.tx_fail;
     return false;
 }
 

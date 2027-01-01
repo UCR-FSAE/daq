@@ -178,6 +178,6 @@ struct PACKING BmsCellTemps {
 
 struct PACKING VcuStateData {  };
 
-struct PACKING LoggingRequestData { bool log; };
+struct PACKING LoggingRequestData { bool log = false; };
 
 // struct __attribute__((packed)) Faults {};    later :)

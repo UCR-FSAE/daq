@@ -122,7 +122,7 @@ static void writeHeader() {
     const char magic[8] = {'F','S','A','E','D','A','Q','\0'};
     const HeaderInfo& h = hdrInfo;
     const uint16_t hdrLen = 8 + 2 + 2 + 4 + 2 + 4 + 4 + 16 + 4
-                          + 1 + 34 * h.nTypes + 1 + 12 * h.nTypes + 1;
+                          + 1 + 34 * h.nTypes + 2;
     const uint32_t startMs = millis();
     uint32_t rtc = rtc_get();
     if (rtc < 1577836800UL) rtc = 0;                     // before 2020 = RTC never set
@@ -136,6 +136,8 @@ static void writeHeader() {
         strncpy(nm, h.types[i].name, 15); strncpy(fm, h.types[i].fmt, 15);
         put(&h.types[i].id, 1); put(&h.types[i].len, 1); put(nm, 16); put(fm, 16);
     }
+    const uint8_t none[2] = {0, 0};
+    put(none, 2);
 }
 
 static void fail() {

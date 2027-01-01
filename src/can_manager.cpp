@@ -190,7 +190,7 @@ DecodeStatus decode(const CanFrame& f, InvTorque& out) {
 // --------------
 // 0x60D Cell Temps (unsigned, degC = raw * 0.1 per team CAN doc)
 DecodeStatus decode(const CanFrame& f, BmsCellTemps& out) {
-    if (f.len != can_ids::bms::dlc_cell_temps) return DecodeStatus::BadLength;
+    if (f.len < can_ids::bms::dlc_cell_temps) return DecodeStatus::BadLength;
     RangeCheck rc;
     out.max_c = rc(u16(f, 0, bms_scale::temp_c), limits::cell_temp_min_c, limits::cell_temp_max_c);
     out.min_c = rc(u16(f, 2, bms_scale::temp_c), limits::cell_temp_min_c, limits::cell_temp_max_c);

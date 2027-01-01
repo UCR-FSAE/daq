@@ -10,6 +10,9 @@ enum Wheel : uint8_t {
     COUNT
 };
 
+struct PulseTotals { uint32_t left, right; };
+PulseTotals pulseTotals();
+
 // Initialize GPIO and interrupts
 void begin();
 

@@ -1,4 +1,6 @@
 #include "IMU.h"
+#include "WheelSpeed.h"
+#include "StopZero.h"
 
 #include <ICM_20948.h>
 #include <Wire.h>
@@ -7,9 +9,9 @@ namespace IMU {
 
 namespace {
 
-// Teensy 4.1 IMU I2C pinout: SDA 25, SCL 24 (Wire2).
-constexpr uint8_t SDA_PIN = 25;
-constexpr uint8_t SCL_PIN = 24;
+// Teensy 4.1 IMU I2C pinout: SDA 18, SCL 19 (Wire).
+constexpr uint8_t SDA_PIN = 18;
+constexpr uint8_t SCL_PIN = 19;
 constexpr bool I2C_AD0_HIGH = true; // Address 0x69; false selects 0x68.
 
 constexpr uint16_t SAMPLE_RATE_HZ = 100;
@@ -28,9 +30,9 @@ constexpr float SENSOR_TO_VEHICLE[3][3] = {
 };
 
 ICM_20948_I2C sensor;
+StopZero zero;
 Measurement data = {};
 Diagnostics diagnostics = {};
-bool initialized = false;
 uint32_t lastPollUs = 0;
 
 bool configureSensor() {
@@ -71,54 +73,55 @@ bool configureSensor() {
     return true;
 }
 
+// ignore the partial average if the IMU drops a reading
+void communicationError() {
+    zero.discard();
+    diagnostics.zero_samples = 0;
+    diagnostics.sample_valid = false;
+    ++diagnostics.communication_errors;
+}
+
 }
 
 bool begin() {
-    Wire2.setSDA(SDA_PIN);
-    Wire2.setSCL(SCL_PIN);
-    Wire2.begin();
-    Wire2.setClock(400000);
+    zero = StopZero{};
+    diagnostics.zero_count = 0;
+    diagnostics.zero_samples = 0;
+    diagnostics.sample_valid = false;
+    diagnostics.initialized = false;
 
-    if (sensor.begin(Wire2, I2C_AD0_HIGH) != ICM_20948_Stat_Ok ||
+    Wire.setSDA(SDA_PIN);
+    Wire.setSCL(SCL_PIN);
+    Wire.begin();
+    Wire.setClock(400000);
+
+    if (sensor.begin(Wire, I2C_AD0_HIGH) != ICM_20948_Stat_Ok ||
         sensor.getWhoAmI() != EXPECTED_WHO_AM_I || !configureSensor()) {
-        initialized = false;
-        diagnostics.initialized = false;
-        diagnostics.sample_valid = false;
-        ++diagnostics.communication_errors;
+        communicationError();
         return false;
     }
 
-    initialized = true;
     diagnostics.initialized = true;
-    diagnostics.sample_valid = false;
     lastPollUs = micros() - POLL_INTERVAL_US;
     return true;
 }
 
 bool update() {
-    if (!initialized) {
-        diagnostics.sample_valid = false;
-        return false;
-    }
+    if (!diagnostics.initialized) return false;
 
     const uint32_t nowUs = micros();
-    if (static_cast<uint32_t>(nowUs - lastPollUs) < POLL_INTERVAL_US) {
-        return false;
-    }
+    if (nowUs - lastPollUs < POLL_INTERVAL_US) return false;
     lastPollUs = nowUs;
 
+    // polling faster than the IMU updates is normal
     if (!sensor.dataReady()) {
-        if (sensor.status != ICM_20948_Stat_NoData) {
-            diagnostics.sample_valid = false;
-            ++diagnostics.communication_errors;
-        }
+        if (sensor.status != ICM_20948_Stat_NoData) communicationError();
         return false;
     }
 
     sensor.getAGMT();
     if (sensor.status != ICM_20948_Stat_Ok) {
-        diagnostics.sample_valid = false;
-        ++diagnostics.communication_errors;
+        communicationError();
         return false;
     }
 
@@ -133,13 +136,21 @@ bool update() {
         }
     }
 
+    // zero in mg and deg/s before converting to m/s^2 and rad/s
+    const auto pulses = WheelSpeed::pulseTotals();
     data.timestamp_us = micros();
+    zero.update(data.timestamp_us, pulses.left, pulses.right, vehicleAccel, vehicleGyro);
+    diagnostics.zero_count = zero.calibrations;
+    diagnostics.zero_samples = zero.samples;
+
     data.accel_x = vehicleAccel[0] * MG_TO_M_S2;
     data.accel_y = vehicleAccel[1] * MG_TO_M_S2;
     data.accel_z = vehicleAccel[2] * MG_TO_M_S2;
     data.gyro_x = vehicleGyro[0] * DEGREES_TO_RADIANS;
     data.gyro_y = vehicleGyro[1] * DEGREES_TO_RADIANS;
     data.gyro_z = vehicleGyro[2] * DEGREES_TO_RADIANS;
+
+    // keep the original sensor readings for comparison
     data.raw_accel_x_mg = rawAccel[0];
     data.raw_accel_y_mg = rawAccel[1];
     data.raw_accel_z_mg = rawAccel[2];

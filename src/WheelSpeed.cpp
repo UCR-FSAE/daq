@@ -33,6 +33,7 @@ constexpr uint32_t MAX_TIMEOUT_US = 1000000;
 
 // ---------------- ISR DATA ----------------
 
+volatile uint32_t totals[COUNT] = {};
 volatile uint32_t pulseCount[COUNT] = {};
 volatile uint32_t firstPulseUs[COUNT] = {};
 volatile uint32_t lastPulseUs[COUNT] = {};
@@ -62,12 +63,21 @@ void handlePulse(uint8_t wheel) {
     }
 
     pulseCount[wheel]++;
+    ++totals[wheel];
 }
 
 void isrFL() { handlePulse(FL); }
 void isrFR() { handlePulse(FR); }
 
 } // Anonymous namespace
+
+// pulseCount resets every 20 ms. keep a separate total so the IMU sees single pulses too
+PulseTotals pulseTotals() {
+    noInterrupts();
+    PulseTotals result{totals[FL], totals[FR]};
+    interrupts();
+    return result;
+}
 
 // ---------------- INITIALIZATION ----------------
 

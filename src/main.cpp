@@ -7,6 +7,9 @@
 
 #include "GPS.h"
 #include "WheelSpeed.h"
+#ifdef DAQ_EXTERNAL_IMU
+#include "IMU.h"
+#endif
 #include "TeensyAdc.h"
 // Update "DAQ DOC" for correct peripheral PNs
 // See "VCU Pinouts" google sheet for pinouts
@@ -21,6 +24,9 @@ void setup() {
   // sensor reading
   TeensyAdc::begin();
   WheelSpeed::begin();
+#ifdef DAQ_EXTERNAL_IMU
+  if (!IMU::begin()) Serial.println("IMU init failed");
+#endif
   gps::gpsInit();
 
   // can reading/writing
@@ -36,6 +42,12 @@ void loop() {
   TeensyAdc::update(current_time_ms);
   gps::update(current_time_ms);
   WheelSpeed::update(current_time_ms);
+#ifdef DAQ_EXTERNAL_IMU
+  const uint32_t previousZeroCount = IMU::getDiagnostics().zero_count;
+  if (IMU::update() && IMU::getDiagnostics().zero_count != previousZeroCount) {
+    Serial.println("IMU zero complete");
+  }
+#endif
 
   // write to sd card
   if (loggingRequestSample.data.log) {

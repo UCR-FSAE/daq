@@ -1,65 +1,65 @@
-#include <Arduino.h>
 #include <elapsedMillis.h>
-// See "DAQ DOC" for peripheral PNs
+
+#include "SDLogger.h"
+#include "SensorSamples.h"
+
+#include "can_manager.h"
+
+#include "GPS.h"
+#include "WheelSpeed.h"
+#include "TeensyAdc.h"
+// Update "DAQ DOC" for correct peripheral PNs
 // See "VCU Pinouts" google sheet for pinouts
 
 // current_time_ms is always an up-to-date variable storing the elapsed time since startup in milliseconds
-// USE CURRENT_TIME_MS FOR INTERUPT TIMESTAMPS AND DATA SENDING RATES
 elapsedMillis current_time_ms;
 
 void setup() {
-  // put your setup code here, to run once:
-  // CAN RX and TX Pinouts
-  // constexpr uint8_t TEENSY_RX_PIN =     23;
-  // constexpr uint8_t TEENSY_TX_PIN =     22;
-
-  // i2c pins
-  // constexpr uint8_t SCL_IMU_PIN =       24;
-  // constexpr uint8_t SDA_IMU_PIN =       25;
-  // constexpr uint8_t INT_INU_PIN =       5;
-  // constexpr uint8_t SCL_THERM_PIN =     19;
-  // constexpr uint8_t SDA_THERM_PIN =     18;
-
-  // GPS pins
-  // constexpr uint8_t GPS_TX_PIN =        35;
-  // constexpr uint8_t GPS_RX_PIN =        34;
-
-  // digital pins
-  // constexpr uint8_t DIG1_PIN =          29;
-  // constexpr uint8_t DIG2_PIN =          30;
-  // constexpr uint8_t DIG3_PIN =          31;
-  // constexpr uint8_t DIG4_PIN =          32;
-
-  // TELEM pins
-  // constexpr uint8_t TELEM_RX_PIN =      7;
-  // constexpr uint8_t TELEM_TX_PIN =      8;
-
-  // ADC SPI pins
-  // constexpr uint8_t ADC_SCLK_PIN =      13;
-  // constexpr uint8_t ADC_SDI_PIN =       11; // MOSI
-  // constexpr uint8_t ADC_SDO_PIN =       12; // MISO
-  // constexpr uint8_t CS_PIN =            10;
-  // constexpr uint8_t RST_PIN =           1;
-
-  // serial writing
+  // serial debugging
   Serial.begin(115200);
+
+  // sensor reading
+  TeensyAdc::begin();
+  WheelSpeed::begin();
+  gps::gpsInit();
+
+  // can reading/writing
+  can_mgr.begin();
+
+  // sd card writing
+  if (!SDLogger::begin()) Serial.println("SD init failed");
 }
 
 void loop() {
-  // put your main code here, to run repeatedly:
-
-  // collect adc data (4x shock pots, 1x steering pot, 1x flow meter)
-
-  // collect thermistor data (4x brake pad temps, 2x coolant temps)
-
-  // collect can data (CAN lol, im not writing allat)
-  
-  // collect gps data (speed, time)
-
-  // collect IMU data (longitudinal, lateral, & vertical accel as well as roll pitch & yaw rate)
-
-  // write to telemetry
+  // collect data (see include/SensorSample.h "data types" section for full list of data/variables collected)
+  can_mgr.update(current_time_ms);
+  TeensyAdc::update(current_time_ms);
+  gps::update(current_time_ms);
+  WheelSpeed::update(current_time_ms);
 
   // write to sd card
+  if (loggingRequestSample.data.log) {
+  // writes only if flag set, then clears
+    SDLogger::logIfNew(REC_CAR_SPEED,  carSpeedSample);
+    SDLogger::logIfNew(REC_WHEEL_SPEED,  wheelSpeedSample);
+    SDLogger::logIfNew(REC_BRAKE_TEMP,  brakeTempSample);
+    SDLogger::logIfNew(REC_SHOCK_LENGTH,  shockPotSample);
+    SDLogger::logIfNew(REC_STEERING_ANGLE,  steeringSample);
+    SDLogger::logIfNew(REC_GPS_LOCATION,  gpsLocationSample);
+    SDLogger::logIfNew(REC_GPS_SPEED,  gpsSpeedSample);
+    SDLogger::logIfNew(REC_GPS_COURSE,  gpsCourseSample);
+    SDLogger::logIfNew(REC_INV_TEMPS1,  invTemps1Sample);
+    SDLogger::logIfNew(REC_INV_TEMPS3,  invTemps3Sample);
+    SDLogger::logIfNew(REC_INV_MOTOR_POS,  invMotorPosSample);
+    SDLogger::logIfNew(REC_INV_CURRENTS,  invCurrentsSample);
+    SDLogger::logIfNew(REC_INV_VOLTAGES,  invVoltagesSample);
+    SDLogger::logIfNew(REC_INV_INT_VOLTS,  invIntVoltsSample);
+    SDLogger::logIfNew(REC_INV_STATES,  invStatesSample);
+    SDLogger::logIfNew(REC_INV_FAULTS,  invFaultsSample);
+    SDLogger::logIfNew(REC_INV_TORQUE,  invTorqueSample);
+    SDLogger::logIfNew(REC_BMS_CELL_TEMPS,  bmsCellTempsSample);
+    // ... //
 
+    SDLogger::service();  // one sector write if card isn't busy
+  }
 }
